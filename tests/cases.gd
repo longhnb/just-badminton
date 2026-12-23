@@ -1,11 +1,11 @@
 extends SceneTree
-## The 24 review cases (tests/v2/data/shot-cases.csv) run against THIS game's decision layer (v2 Stroke/Steps),
-## not against the template. Writes docs/v2/shot-cases-v2.csv with actual_* columns and the reason of any difference.
-## godot --headless --path . --script tests/v2/cases.gd
-const Stroke = preload("res://src/v2/stroke.gd")
-const Steps = preload("res://src/v2/steps.gd")
-const IN := "res://tests/v2/data/shot-cases.csv"
-const OUT := "res://docs/v2/shot-cases-v2.csv"
+## The 24 review cases (tests/data/shot-cases.csv) run against THIS game's decision layer (Stroke / Steps),
+## not against the template. Writes docs/generated/shot-cases.csv with actual_* columns and the reason of any difference.
+## godot --headless --path . --script tests/cases.gd
+const Stroke = preload("res://src/stroke.gd")
+const Steps = preload("res://src/steps.gd")
+const IN := "res://tests/data/shot-cases.csv"
+const OUT := "res://docs/generated/shot-cases.csv"
 var total := 0
 var same := 0
 
@@ -17,7 +17,7 @@ func _init() -> void:
 		return
 	var head := f.get_csv_line()
 	var out := FileAccess.open(OUT, FileAccess.WRITE)
-	out.store_csv_line(PackedStringArray(Array(head).filter(func(c): return c != "template_pass") + ["actual_kind", "actual_wanted", "actual_pose", "actual_cut", "actual_downgrade", "pose_error", "v2_pass", "difference", "reachable_at_y", "kind_at_that_y"]))
+	out.store_csv_line(PackedStringArray(Array(head).filter(func(c): return c != "template_pass") + ["actual_kind", "actual_wanted", "actual_pose", "actual_cut", "actual_downgrade", "pose_error", "actual_pass", "difference", "reachable_at_y", "kind_at_that_y"]))
 	while not f.eof_reached():
 		var c := f.get_csv_line()
 		if c.size() < head.size():
@@ -72,5 +72,5 @@ func _init() -> void:
 		if not ok:
 			print("case %s %s/%s: %s" % [r.id, r.command, r.expected_kind, "; ".join(why)])
 	out.close()
-	print("v2 matches the review's expectation in %d/%d cases" % [same, total])
+	print("matches the review's expectation in %d/%d cases" % [same, total])
 	quit(0 if total == 24 else 1)

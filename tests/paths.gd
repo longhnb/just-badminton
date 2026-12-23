@@ -1,15 +1,15 @@
 extends SceneTree
-## Every v2 stroke branch through the REAL path: InputEvent -> input_map (adapter) -> Command -> Match.tick -> window queue
+## Every stroke branch through the REAL path: InputEvent -> input_map (adapter) -> Command -> Match.tick -> window queue
 ## -> velocity change -> log row. Plus the awkward cases: out of reach, floor before the plan, key held, change of mind,
-## both players pressing, stale press. godot --headless --path . --script tests/v2/paths.gd
+## both players pressing, stale press. godot --headless --path . --script tests/paths.gd
 const Match = preload("res://src/match_sim.gd")
 const Command = preload("res://src/command.gd")
-const Binder = preload("res://src/v2/input_map.gd")
+const Binder = preload("res://src/input_map.gd")
 const Flight = preload("res://src/flight.gd")
 const Athlete = preload("res://src/athlete.gd")
-const Stroke = preload("res://src/v2/stroke.gd")
-const Telemetry = preload("res://src/v2/telemetry.gd")
-const Outcome = preload("res://src/v2/outcome.gd")
+const Stroke = preload("res://src/stroke.gd")
+const Telemetry = preload("res://src/telemetry.gd")
+const Outcome = preload("res://src/outcome.gd")
 const K := 1.2
 var checks := 0
 var fails := 0
@@ -44,7 +44,7 @@ func click(name: String) -> Array:      # press events for a binding name
 ## One flight, built so the cork passes `target` (hitter-local, player 0 = our side, local == world) at tick `at`.
 ## `v` is the incoming velocity, `fast` marks an attack in flight (wider window + block logic).
 func scene(target: Vector3, feet: Vector3, v: Vector3, at: int, fast: bool) -> Match:
-	var m := Match.new(11, 1, true)
+	var m := Match.new(11, 1)
 	m.is_human = [true, false]
 	m.phase = Match.Phase.RALLY
 	m.last_hitter = 1
@@ -52,19 +52,19 @@ func scene(target: Vector3, feet: Vector3, v: Vector3, at: int, fast: bool) -> M
 	var p := target
 	var vel := v
 	for _i in at:
-		vel = Flight.advance(vel, 0.0)
+		vel = Flight.advance(vel)
 		p -= vel * Flight.DT
 	# rewind: start so that after `at` ticks the cork is at target (translation invariant integrator)
 	var q := Vector3.ZERO
 	var w := v
 	for _i in at:
-		w = Flight.advance(w, 0.0)
+		w = Flight.advance(w)
 		q += w * Flight.DT
 	m.shuttle = target - q
 	m.vel = v
 	m.ath[0].pos = feet
 	m.ath[1].pos = Vector3(0, 0, -4.0 * K)
-	m._v2_new_flight("smash" if fast else "clear")
+	m._new_flight("smash" if fast else "clear")
 	m.wins[0].incoming(m.flight_id, fast)
 	m.ath[0].steps.opponent_contact()
 	return m
@@ -88,7 +88,7 @@ func run(m: Match, events: Dictionary, ticks := 140, aim := Vector3(0.6, 0, -5.4
 			lights.append_array(bind.feed(e))
 		m.tick(cmd, other)
 		# a velocity change that the flight integrator alone cannot explain = a stroke
-		var drift := Flight.advance(last_vel, m.curve)
+		var drift := Flight.advance(last_vel)
 		if m.vel.distance_to(drift) > 1e-6 and m.phase == Match.Phase.RALLY and m.last_hitter == 0:
 			vel_changes += 1
 		last_vel = m.vel
@@ -178,7 +178,7 @@ func test_q_pairs() -> void:
 
 func test_serves() -> void:
 	for pair in [["safe", "high_serve"], ["soft", "short_serve"], ["attack", "flick"]]:
-		var m := Match.new(11, 0, true)
+		var m := Match.new(11, 0)
 		m.is_human = [true, false]
 		var cmd := Command.new()
 		var other := Command.new()
@@ -262,7 +262,7 @@ func test_awkward() -> void:
 	# 7. the flight ends without any press: the closing row exists and the sim says so
 	m = scene(Vector3(0.18, 2.0, 4.0), Vector3(0, 0, 4.42), Vector3(0, -3, 3), 22, false)
 	var told := []
-	m.v2_outcome.connect(func(p, code, info): told.append(code))
+	m.press_outcome.connect(func(p, code, info): told.append(code))
 	run(m, {}, 400)
 	ends = m.log_rows.filter(func(x): return x.event == "flight_end")
 	check(ends.size() >= 1 and ends[0].status == "presses=0" and "no_press" in told, "no press: flight_end row with presses=0 and a no_press outcome (%s)" % str(told))
@@ -275,7 +275,7 @@ func test_awkward() -> void:
 		if t == 2:
 			bind.feed(click("safe")[0])
 		m.tick(cmd, Command.new())
-	m.v2_cancel_pending(0, "pause")
+	m.cancel_pending(0, "pause")
 	check(press_rows(m).any(func(x): return x.status == "cancelled" and x.reason == "pause") and m.wins[0].command == "", "pause: pending command cancelled and logged")
 	# 9. rows are coherent: every press id is unique and final-state rows never repeat
 	var ids := {}
@@ -292,7 +292,7 @@ func test_downgrade_is_reported_as_what_happened() -> void:
 	var m := scene(Vector3(0.18, 1.9, 3.0), Vector3(0, 0, 3.42), Vector3(0, -3, 3), 22, false)
 	var told := []
 	var kinds := []
-	m.v2_outcome.connect(func(p, code, info): if code == "hit": told.append(info))
+	m.press_outcome.connect(func(p, code, info): if code == "hit": told.append(info))
 	m.hit.connect(func(i, k, s, q, at): kinds.append(k))
 	run(m, {6: click("attack")}, 140, Vector3(-3.2, 0, 0))
 	var row := final_row(m)
@@ -325,7 +325,7 @@ const STATUS := ["hit", "miss", "rejected", "replaced", "cancelled", "toss"]
 
 func test_log_integrity() -> void:
 	# a whole AI-vs-AI match with the player-0 side flagged as human: every flight closes, every press ends once
-	var m := Match.new(7, 0, true)
+	var m := Match.new(7, 0)
 	m.is_human = [true, false]
 	var a0 := preload("res://src/ai.gd").new(0, "medium", 5)
 	var a1 := preload("res://src/ai.gd").new(1, "hard", 9)
@@ -357,7 +357,7 @@ func test_log_integrity() -> void:
 	var lines: Array = Array(csv.strip_edges().split("\n"))
 	var cols := Telemetry.COLUMNS.size()
 	check(lines.all(func(l): return l.split(",").size() == cols), "every CSV line has %d columns" % cols)
-	var f := FileAccess.open("res://docs/v2/sample-log.csv", FileAccess.WRITE)
+	var f := FileAccess.open("res://docs/generated/sample-log.csv", FileAccess.WRITE)
 	if f != null:
 		f.store_string("\n".join(lines.slice(0, 160)) + "\n")
 
@@ -382,5 +382,5 @@ func _initialize() -> void:
 	test_labels()
 	test_log_integrity()
 	test_one_hit_per_flight_stress()
-	print("v2 paths checks=%d failed=%d" % [checks, fails])
+	print("paths checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)

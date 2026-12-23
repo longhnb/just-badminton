@@ -1,8 +1,8 @@
 extends RefCounted
-## gameplay_v2 stroke decision: contact pose -> shot kind -> target -> velocity. All hitter-local.
-const R = preload("res://src/v2/rig.gd")
-const Solver = preload("res://src/v2/solver.gd")
-const Steps = preload("res://src/v2/steps.gd")
+## stroke decision: contact pose -> shot kind -> target -> velocity. All hitter-local.
+const R = preload("res://src/rig.gd")
+const Solver = preload("res://src/solver.gd")
+const Steps = preload("res://src/steps.gd")
 const Court = preload("res://src/court.gd")
 const K := R.K
 
@@ -65,6 +65,15 @@ const DEPTH := {
 }
 const ATTACK := ["smash", "jump_smash", "half", "kill"]
 
+## Where a serve lands, hitter-local. The stroke AND the reticle use this, so they cannot disagree.
+## `service_side` +1 / -1 is the court the server stands in; the serve must cross into the diagonal one.
+static func serve_target(kind: String, aim: Vector2, service_side: int) -> Vector3:
+	var x := clampf(aim.x, -1, 1) * (Court.HALF_W - 0.10)
+	x = -service_side * clampf(-service_side * x, 0.23, Court.HALF_W - 0.10)
+	var depth := float(DEPTH[kind]) * K + clampf(aim.y, -1, 1) * (0.24 if kind == "short_serve" else 0.78) * K
+	depth = clampf(depth, Court.SHORT + 0.06, Court.HALF_L - 0.14)
+	return Vector3(x, 0, -clampf(depth, 0.45, Court.HALF_L - 0.13))
+
 static func launch(s: Dictionary, cmd: String, mod: bool, aim: Vector2, fast: bool, service_side := 0) -> Dictionary:
 	var serving := service_side != 0
 	var p: Vector3 = s.point
@@ -82,8 +91,9 @@ static func launch(s: Dictionary, cmd: String, mod: bool, aim: Vector2, fast: bo
 		var x := clampf(aim.x, -1, 1) * (width - 0.10) * (0.68 + 0.32 * q)
 		var depth := float(DEPTH[kind]) * K + clampf(aim.y, -1, 1) * (0.24 if kind in ["short_serve", "net"] else 0.78) * K
 		if serving:
-			x = -service_side * clampf(-service_side * x, 0.23, width - 0.10)
-			depth = clampf(depth, Court.SHORT + 0.06, Court.HALF_L - 0.14)
+			var at := serve_target(kind, aim, service_side)
+			x = at.x
+			depth = -at.z
 		elif kind in ["clear", "lift"]:
 			depth -= (1.0 - q) * 1.65 * K
 			if s.hand == "BH":

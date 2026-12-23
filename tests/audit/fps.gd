@@ -1,6 +1,6 @@
 extends "res://tests/audit/common.gd"
-## Lunge (V2) / dive (V1) activations, counted on EVERY physics tick of press, hold, release and recovery.
-##   godot --headless --fixed-fps 30 --path . --script tests/audit/fps.gd -- --fps=30 [--v1|--v2]
+## Lunge activations, counted on EVERY physics tick of press, hold, release and recovery.
+##   godot --headless --fixed-fps 30 --path . --script tests/audit/fps.gd -- --fps=30
 ## "old_window" repeats what the previous harness did (only the 48 ticks after release) for comparison.
 
 const HOLD := 48
@@ -24,7 +24,7 @@ func _sample() -> void:
 	if phase == "":
 		return
 	var a = game.m.ath[0]
-	var active: bool = (a.steps.burst > 0) if game.v2 else a.dive_t > 0.0
+	var active: bool = a.steps.burst > 0
 	sampled += 1
 	if active and not active_before:
 		found[phase] += 1
@@ -69,13 +69,13 @@ func scenario(name: String, presses: Array, expected: int) -> void:
 	var all_ticks := Engine.get_physics_frames() - started
 	var ok := total == expected and sampled == presses.size() * (1 + HOLD - 1 + 1 + RECOVERY)
 	failed += int(not ok)
-	print("FPS fps=%s config=%s v2=%s scenario=%s expected=%d activations=%d by_phase=%s old_window=%d ticks_sampled=%d ticks_elapsed=%d dist=%s %s" % [
-		arg("fps", "?"), config(), game.v2, name, expected, total, JSON.stringify(found), old_found, sampled, all_ticks, str(travelled), "ok" if ok else "FAIL"])
+	print("FPS fps=%s scenario=%s expected=%d activations=%d by_phase=%s old_window=%d ticks_sampled=%d ticks_elapsed=%d dist=%s %s" % [
+		arg("fps", "?"), name, expected, total, JSON.stringify(found), old_found, sampled, all_ticks, str(travelled), "ok" if ok else "FAIL"])
 
 func _run() -> void:
 	await boot()
 	sampler.on_physics = _sample
 	await scenario("wasd_D_A_W_S", [[KEY_D], [KEY_A], [KEY_W], [KEY_S]], 0)
-	# positive control: exactly one Lunge / Dive must be seen, or the counter proves nothing
-	await scenario("control_one_activation", [[KEY_D, KEY_SHIFT]] if game.v2 else [[KEY_D, KEY_Q]], 1)
+	# positive control: exactly one Lunge must be seen, or the counter proves nothing
+	await scenario("control_one_activation", [[KEY_D, KEY_SHIFT]], 1)
 	quit(1 if failed > 0 else 0)

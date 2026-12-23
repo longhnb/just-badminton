@@ -1,7 +1,7 @@
 extends SceneTree
-## Reproduction matrix for "holding Shift+Q+E sometimes resets the match". One process = one config and FPS:
-##   godot --headless --fixed-fps 60 --path . --script tests/reset_matrix.gd -- --fps=60 --csv=/abs/out.csv [--v1|--v2]
-## (no flag = the default configuration). game.start_play() only opens a case, never between its inputs.
+## Reproduction matrix for "holding Shift+Q+E sometimes resets the match". One process = one FPS:
+##   godot --headless --fixed-fps 60 --path . --script tests/reset_matrix.gd -- --fps=60 --csv=/abs/out.csv
+## game.start_play() only opens a case, never between its inputs.
 ## The soak block then keeps ONE match alive through many random combinations.
 ## Every key goes through Input.parse_input_event -> the game's own handlers. The match states are set up
 ## with keys where possible; "rally" hands the serve to the CPU and "point" calls Match.award().
@@ -13,7 +13,7 @@ const HOLDS := [0.1, 0.5, 1.0, 3.0, 5.0]
 const STATES := ["serve", "rally", "jump", "lunge", "recovery", "shot_pending", "contact", "point_awarded", "between_points"]
 const SOAK_COMBOS := 200
 const SOAK_KEYS := ["Shift", "Q", "E", "Space", "W", "A", "S", "D", "LMB"]
-const HEADER := "block,config,version,fps,state,state_reached,press_order,offset_ticks,hold_s,release_order,echo,wasd,r_pressed," + \
+const HEADER := "block,fps,state,state_reached,press_order,offset_ticks,hold_s,release_order,echo,wasd,r_pressed," + \
 	"scene_instance_id,match_instance_before,match_instance_after,phase_before,phase_after,score_before,score_after,log_entries,reset,result\n"
 
 var game: Node
@@ -37,10 +37,6 @@ func _initialize() -> void:
 		OS.set_environment("MATCH_RESET_LOG", log_path)
 	log_path = OS.get_environment("MATCH_RESET_LOG")
 	_run()
-
-func _config() -> String:
-	var a := OS.get_cmdline_user_args()
-	return "--v2" if "--v2" in a else ("--v1" if "--v1" in a else "default")
 
 func _log_size() -> int:
 	var f := FileAccess.open(log_path, FileAccess.READ)
@@ -98,17 +94,12 @@ func until(cond: Callable, limit: int) -> bool:
 	return cond.call()
 
 func _lunge() -> bool:
-	if game.v2:
-		_event("D", true)
-		_event("Shift", true)
-		var ok := await until(func(): return game.m.ath[0].steps.burst > 0, 30)
-		_event("Shift", false)
-		_event("D", false)
-		return ok
-	_mouse(MOUSE_BUTTON_RIGHT, true)
-	var dived := await until(func(): return game.m.ath[0].dive_t > 0.0, 30)
-	_mouse(MOUSE_BUTTON_RIGHT, false)
-	return dived
+	_event("D", true)
+	_event("Shift", true)
+	var ok := await until(func(): return game.m.ath[0].steps.burst > 0, 30)
+	_event("Shift", false)
+	_event("D", false)
+	return ok
 
 func _rally() -> bool:
 	game.m.server = 1
@@ -132,25 +123,19 @@ func _setup(state: String) -> bool:
 		"recovery":
 			if not await _lunge():
 				return false
-			if game.v2:
-				return await until(func(): return game.m.ath[0].steps.burst == 0 and game.m.ath[0].steps.settle > 0, 60)
-			return await until(func(): return game.m.ath[0].lie_t > 0.0, 90)
+			return await until(func(): return game.m.ath[0].steps.burst == 0 and game.m.ath[0].steps.settle > 0, 60)
 		"shot_pending":
 			if not await _rally():
 				return false
-			_mouse(MOUSE_BUTTON_LEFT, true)       # stays down until the case ends (V1 charges while held)
+			_mouse(MOUSE_BUTTON_LEFT, true)       # stays down until the case ends
 			await ticks(2)
-			if game.v2:
-				return game.m.wins[0].command != ""
-			return game.m.ath[0].swing_charging
+			return game.m.wins[0].command != ""
 		"contact":
-			if not game.v2:
-				return true      # V1: Q / E dive at once, so the serve is played later, with the keys still held
 			_mouse(MOUSE_BUTTON_LEFT, true); await ticks(2); _mouse(MOUSE_BUTTON_LEFT, false)     # toss
 			await ticks(20)
 			_mouse(MOUSE_BUTTON_LEFT, true); await ticks(2); _mouse(MOUSE_BUTTON_LEFT, false)     # serve swing, contact follows
-			if game.v2:      # the contact tick comes when the shuttle falls to serve height
-				await until(func(): return game.m.vel.y < 0.0 and game.m.shuttle.y < 1.3, 240)
+			# the contact tick comes when the shuttle falls to serve height
+			await until(func(): return game.m.vel.y < 0.0 and game.m.shuttle.y < 1.3, 240)
 			return true      # confirmed after the case: the match's `hit` signal fired while keys were going
 		"point_awarded":
 			game.m.award(1, "OUT")
@@ -166,7 +151,7 @@ func _phase() -> String:
 
 func _row(block: String, state: String, reached: bool, order: Array, offset: int, hold: float, release: Array, echo: bool, wasd: bool,
 		r: bool, ids: Array, phases: Array, before: Array, after: Array, entries: Array, reset: bool) -> void:
-	rows.append(",".join([block, _config(), "v2" if game.v2 else "v1", str(fps), state, str(reached).to_lower(), "+".join(order), str(offset),
+	rows.append(",".join([block, str(fps), state, str(reached).to_lower(), "+".join(order), str(offset),
 		str(hold), "+".join(release), str(int(echo)), str(int(wasd)), str(int(r)), str(game.get_instance_id()), str(ids[0]), str(ids[1]),
 		phases[0], phases[1], "%d-%d" % before, "%d-%d" % after, "+".join(entries), str(int(reset)), "RESET" if reset else "no_reset_observed"]))
 
@@ -199,12 +184,6 @@ func _case(block: String, order: Array, offset: int, hold: float, release: Array
 		if i > 0:
 			await ticks(offset)
 		_event(order[i], true)
-	if state == "contact" and not game.v2:
-		await ticks(130)         # dive and get-up are over, keys stay down
-		_mouse(MOUSE_BUTTON_LEFT, true); await ticks(2); _mouse(MOUSE_BUTTON_LEFT, false)     # toss
-		await ticks(20)
-		_mouse(MOUSE_BUTTON_LEFT, true); await ticks(2); _mouse(MOUSE_BUTTON_LEFT, false)     # serve swing
-		await until(func(): return contacts[0] > 0, 60)
 	if control == "R":
 		await ticks(4)
 		for press in 2:          # mid-match a restart takes R twice
@@ -257,7 +236,7 @@ func _mouse_click(at: Vector2) -> void:
 ## ONE match, never restarted: random combinations of the gameplay keys until the match is nearly over.
 func _soak() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s-%d" % [_config(), fps])
+	rng.seed = hash("soak-%d" % fps)
 	game.points = 21
 	game.start_play("matrix_setup")
 	await ticks(80)
@@ -308,8 +287,8 @@ func _soak() -> void:
 	resets += int(lost)
 	_row("soak", "continuous_match", true, ["random"], 0, 0.0, ["random"], true, true, false, [match_ref.get_instance_id(), game.m.get_instance_id()],
 		["SERVE", _phase()], [0, 0], game.m.score.duplicate(), entries, lost)
-	print("soak config=%s fps=%d combos=%d final_score=%d-%d phase_ticks=%s log_entries=%d lost=%s" % [
-		_config(), fps, combos, game.m.score[0], game.m.score[1], JSON.stringify(seen), entries.size(), lost])
+	print("soak fps=%d combos=%d final_score=%d-%d phase_ticks=%s log_entries=%d lost=%s" % [
+		fps, combos, game.m.score[0], game.m.score[1], JSON.stringify(seen), entries.size(), lost])
 
 func _run() -> void:
 	if FileAccess.file_exists(log_path):
@@ -345,6 +324,6 @@ func _run() -> void:
 	out.store_string(HEADER)
 	out.store_string("\n".join(rows) + "\n")
 	out.close()
-	print("matrix config=%s v2=%s fps=%d cases=%d lost_without_restart=%d state_not_reached=%d deliberate_restarts_worked=%d/%d" % [
-		_config(), game.v2, fps, rows.size() - controls, resets, not_reached, control_resets, controls])
+	print("matrix fps=%d cases=%d lost_without_restart=%d state_not_reached=%d deliberate_restarts_worked=%d/%d" % [
+		fps, rows.size() - controls, resets, not_reached, control_resets, controls])
 	quit()

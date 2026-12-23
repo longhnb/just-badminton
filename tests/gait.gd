@@ -26,7 +26,7 @@ func _run() -> void:
 	await process_frame
 	var dirs := {"W": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "A": Vector3(-1, 0, 0), "D": Vector3(1, 0, 0),
 		"WD": Vector3(1, 0, -1).normalized(), "SA": Vector3(-1, 0, 1).normalized()}
-	for cfg in [["V1 walk", 3.7, 3.7], ["V1 sprint", 5.9, 5.9], ["V2 run", 5.8, 4.55]]:
+	for cfg in [["slow", 3.7, 3.7], ["fast", 5.9, 5.9], ["run", 5.8, 4.55]]:
 		for side in [1.0, -1.0]:
 			for k in dirs:
 				var speed: float = cfg[2] if k.begins_with("S") else cfg[1]
@@ -39,7 +39,7 @@ func _run() -> void:
 	for side in [1.0, -1.0]:
 		for fps in [60.0, 120.0, 144.0]:
 			# accel 46 is Athlete's turn-around; 1e9 is an instant flip
-			for cfg in [["V1 walk", 3.7, 46.0], ["V1 sprint", 5.9, 46.0], ["V2 run", 5.8, 46.0], ["instant", 5.8, 1e9]]:
+			for cfg in [["slow", 3.7, 46.0], ["fast", 5.9, 46.0], ["run", 5.8, 46.0], ["instant", 5.8, 1e9]]:
 				for k in ["W", "D", "WD"]:
 					_judge(await _drive("reversal", side, dirs[k], cfg[1], cfg[2], fps), "%-9s side=%+.0f key=%-2s fps=%3.0f reversal" % [cfg[0], side, k, fps], fps)
 			for scene in ["circle", "lunge", "aim"]:
@@ -65,7 +65,7 @@ func _view() -> Node3D:
 
 ## Athlete moves on 120 Hz ticks, the view draws at `fps`; after 1 s of warm-up the scene plays and ends with
 ## 0.8 s standing. Scenes: "reversal" flips the wished direction after uneven intervals (every part of the step
-## cycle gets hit), "circle" goes round eight directions, "lunge" uses V2's burst speed both ways, "aim" stands
+## cycle gets hit), "circle" goes round eight directions, "lunge" uses the lunge burst speed both ways, "aim" stands
 ## still while the swing aim swings the body from side to side.
 func _drive(scene: String, side: float, dir: Vector3, speed: float, accel: float, fps: float) -> Dictionary:
 	var view := _view()

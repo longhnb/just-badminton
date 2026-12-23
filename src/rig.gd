@@ -1,5 +1,5 @@
 extends RefCounted
-## gameplay_v2: the ONE place where the reference model (regulation-court metres, human shoulders)
+## The ONE place where the reference model (regulation-court metres, human shoulders)
 ## is converted to this game (court scaled horizontally by Court.K, chibi characters).
 ## Change a number here, never inside steps/stroke/window.
 const Court = preload("res://src/court.gd")
@@ -9,9 +9,10 @@ const K := Court.K
 const H := Flight.DT
 
 # --- body (local metres). Shoulder height is the existing chibi's, so the approved art is untouched.
-const SHOULDER_Y := 0.95        # == Athlete.SHOULDER_Y (asserted in tests/v2/sim.gd; no preload: cycle)
+const LUNGE_GRACE := 8          # ticks (67 ms) a Shift pressed with no direction waits for one
+const SHOULDER_Y := 0.95        # == Athlete.SHOULDER_Y (asserted in tests/sim.gd; no preload: cycle)
 const NATURAL_REACH := 1.12      # shoulder -> racket centre without leaning (reference model value)
-const REACH_MAX := 1.18          # after the lean below (reference model value; v1 reached 1.5 from the shoulder)
+const REACH_MAX := 1.18          # after the lean below (reference model value)
 const REACH_MIN := 0.145
 const LEAN := 0.125
 const LEAN_LUNGE := 0.21

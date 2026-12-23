@@ -126,7 +126,8 @@ try {
     await sleep(1500);
   };
 
-  for (const [version, query] of [['default', ''], ['v1', '?v2=0'], ['v2', '?v2=1']]) {
+  {
+    const version = 'game', query = '';
     console.log(`${version}: loading ${base}${query}`);
     await boot(base + query);
     await click(950, 271);                                  // first to 21
@@ -191,7 +192,6 @@ try {
     }
     writeFileSync(`${outDir}/log-${version}.jsonl`, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     const sample = resets().at(-1);
-    const versionInLog = lines.at(-1)?.gameplay_version;
     // ... and PLAY AGAIN on the end screen (first to 7, the CPU wins it while nobody returns)
     await boot(base + query);
     await click(762, 271);                                  // first to 7
@@ -204,7 +204,7 @@ try {
     await sleep(800);
     const playAgain = resets().slice(at).map((l) => ({ reason: l.reset_reason, previous_score: l.previous_score }));
     const playAgainOk = playAgain.length === 1 && playAgain[0].reason === 'play_button' && Math.max(...playAgain[0].previous_score) >= 7;
-    const s = { version, url_query: query, gameplay_version_in_log: versionInLog, no_R_cases: cases, segments_with_lost_match: lost,
+    const s = { version, url_query: query, no_R_cases: cases, segments_with_lost_match: lost,
       single_R_restarts: `${single}/6`, single_R_logged: `${singleLogged}/6`, control_RR_restarted: `${rematchR}/6`, control_play_again: playAgain,
       control_play_again_ok: playAgainOk, release_export_stack_frames: sample?.stack_trace?.length };
     summary.push(s);

@@ -1,6 +1,6 @@
 extends Node3D
 ## Ground markers drawn on the court: aim reticle (pink ring + plus), landing "X", the cyan foot
-## ring with the green stamina arc under the human, and the jump-charge arc.
+## ring with the green arc under the human.
 const Match = preload("res://src/match_sim.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Flight = preload("res://src/flight.gd")
@@ -17,8 +17,6 @@ var _aim_label := Label3D.new()
 var _land := Node3D.new()
 var _foot := MeshInstance3D.new()
 var _foot_mesh := ImmediateMesh.new()
-var _jump := MeshInstance3D.new()
-var _jump_mesh := ImmediateMesh.new()
 var _land_cache := Vector3.ZERO
 var _land_t := 0.0
 
@@ -56,17 +54,15 @@ func _ready() -> void:
 		p.material_override = T.unshaded(PINK)
 		p.rotation.y = s * PI / 4.0
 	_land.visible = false
-	for mi in [_foot, _jump]:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.vertex_color_use_as_albedo = true
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mi.material_override = mat
-		mi.top_level = true
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_foot.material_override = mat
+	_foot.top_level = true
+	_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_foot)
 	_foot.mesh = _foot_mesh
-	_jump.mesh = _jump_mesh
 
 func update(m: Match, dt: float, playing: bool) -> void:
 	var a: Athlete = m.ath[0]
@@ -76,8 +72,7 @@ func update(m: Match, dt: float, playing: bool) -> void:
 	if playing:
 		# the reticle shows where the shot WILL go: the cursor is resolved into a legal target for
 		# the stroke you are about to play (same function the match uses at contact)
-		var c: float = a.swing_charge if a.swing_charging else 0.3
-		var pl := m.plan_shot(0, c, a.cmd_key, a.aim)
+		var pl := m.plan_shot(0, a.aim)
 		aim = pl.tgt
 		var serving: bool = (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS) and m.server == 0
 		var incoming: bool = m.phase == Match.Phase.RALLY and m.last_hitter != 0 and m.shuttle.z > 0.0 and m.shuttle.distance_to(a.pos) < 5.0
@@ -98,9 +93,8 @@ func update(m: Match, dt: float, playing: bool) -> void:
 	if heading:
 		if _land_t <= 0.0:
 			_land_t = 0.05
-			_land_cache = Flight.landing(m.shuttle, m.vel, m.curve).pos
+			_land_cache = Flight.landing(m.shuttle, m.vel).pos
 		_land.global_position = Vector3(_land_cache.x, 0.0, _land_cache.z)
-	_draw_jump(a)
 	_draw_foot(a, playing)
 
 static func arc_band(mesh: ImmediateMesh, c: Vector3, r0: float, r1: float, a0: float, a1: float, col: Color) -> void:
@@ -115,12 +109,6 @@ static func arc_band(mesh: ImmediateMesh, c: Vector3, r0: float, r1: float, a0: 
 		mesh.surface_add_vertex(c + d * r1)
 	mesh.surface_end()
 
-## Colour of the stamina arc: red flash when winded, amber when low, else green.
-static func stamina_color(stamina: float, winded: float, now_ms: int) -> Color:
-	if winded > 0.0 and (now_ms / 120) % 2 == 0:
-		return Color("ff4a4a")
-	return Color("52e86f") if stamina > 0.3 else Color("ffc23a")
-
 func _draw_foot(a: Athlete, playing: bool) -> void:
 	_foot_mesh.clear_surfaces()
 	if not playing:
@@ -131,15 +119,7 @@ func _draw_foot(a: Athlete, playing: bool) -> void:
 	arc_band(_foot_mesh, c + up, 0.535, 0.625, 0.0, TAU, Color("33d6ee"))
 	arc_band(_foot_mesh, c, 0.0, 0.2, 0.0, TAU, INK)
 	arc_band(_foot_mesh, c + up * 1.5, 0.0, 0.15, 0.0, TAU, Color("33d6ee"))
-	var span := TAU * 0.78 * clampf(a.stamina, 0.0, 1.0)
-	if span > 0.05:
-		var mid := PI / 2.0
-		arc_band(_foot_mesh, c, 0.70, 0.86, mid - span * 0.5, mid + span * 0.5, INK)
-		arc_band(_foot_mesh, c + up, 0.735, 0.825, mid - span * 0.5, mid + span * 0.5, stamina_color(a.stamina, a.winded, Time.get_ticks_msec()))
-
-func _draw_jump(a: Athlete) -> void:
-	_jump_mesh.clear_surfaces()
-	if not a.jump_charging:
-		return
-	var col := Color(1, 1, 1, 0.95) if a.bam_window() else Color(0.3, 0.92, 0.45, 0.9)
-	arc_band(_jump_mesh, Vector3(a.pos.x, 0.07, a.pos.z), 0.95, 1.09, -PI / 2.0, -PI / 2.0 + TAU * a.jump_charge, col)
+	var span := TAU * 0.78
+	var mid := PI / 2.0
+	arc_band(_foot_mesh, c, 0.70, 0.86, mid - span * 0.5, mid + span * 0.5, INK)
+	arc_band(_foot_mesh, c + up, 0.735, 0.825, mid - span * 0.5, mid + span * 0.5, Color("52e86f"))

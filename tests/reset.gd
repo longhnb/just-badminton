@@ -1,13 +1,12 @@
 extends SceneTree
 ## Match resets: gameplay keys never reset, every legitimate reset is logged with its source.
-##   godot --headless --path . --script tests/reset.gd            (V1)
-##   godot --headless --path . --script tests/reset.gd -- --v2    (V2)
+##   godot --headless --path . --script tests/reset.gd
 ## Keys and clicks go through Input.parse_input_event -> the game's own handlers.
 
 const LOG := "user://match-reset-test.jsonl"
 const FIELDS := ["match_instance_id", "previous_match_instance_id", "scene_instance_id", "previous_phase", "new_phase",
 	"timestamp", "physics_tick", "render_frame", "match_id", "previous_score", "new_score", "previous_match_state",
-	"new_match_state", "reset_reason", "caller", "stack_trace", "pressed_keys", "input_event", "echo", "gameplay_version",
+	"new_match_state", "reset_reason", "caller", "stack_trace", "pressed_keys", "input_event", "echo",
 	"active_scene", "input_history"]
 
 var game: Node
@@ -141,7 +140,6 @@ func _run() -> void:
 		check("stack names start_play", str(r.get("stack_trace")).contains("start_play"), str(r.get("stack_trace")))
 		check("caller", str(r.get("caller")).contains("start_play"), str(r.get("caller")))
 		check("match id moves", int(r.get("match_id")) == old_id + 1, "%s -> %s" % [old_id, r.get("match_id")])
-		check("version", r.get("gameplay_version") == ("v2" if game.v2 else "v1"))
 		check("scene", str(r.get("active_scene")).ends_with("main.tscn"), str(r.get("active_scene")))
 		check("old match instance", r.get("previous_match_instance_id") == old_instance, str(r.get("previous_match_instance_id")))
 		check("new match instance", r.get("match_instance_id") == str(game.m.get_instance_id()) and r.get("match_instance_id") != old_instance, str(r.get("match_instance_id")))
@@ -233,11 +231,11 @@ func _run() -> void:
 	check("score lowered in place is caught", got.size() == 1 and got[0].get("reset_reason") == "score_decreased_in_place", str(got))
 	before = entries().size()
 	var swapped_out := str(game.m.get_instance_id())
-	game.m = game.Match.new(11, 0, game.v2)
+	game.m = game.Match.new(11, 0)
 	await ticks(3)
 	got = entries().slice(before)
 	check("replaced Match object is caught", got.size() == 1 and got[0].get("reset_reason") == "untracked_new_match", str(got))
 	check("...and names the object it replaced", got.size() == 1 and got[0].get("previous_match_instance_id") == swapped_out, str(got))
 
-	print("reset checks=%d failed=%d v2=%s" % [checks, failed, game.v2])
+	print("reset checks=%d failed=%d" % [checks, failed])
 	quit(1 if failed > 0 else 0)

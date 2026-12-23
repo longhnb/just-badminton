@@ -43,7 +43,6 @@ class Bubble extends Control:
 		draw_circle(Vector2(0, 5), 5.5, Color("ffb938"))
 
 var mode: int = Mode.MENU
-static var v2 := false      # gameplay_v2 controls (text only)
 var _score := Label.new()
 var _sub := Label.new()
 var _panel := Panel.new()
@@ -140,9 +139,7 @@ func _build_calls() -> void:
 
 func _build_legend() -> void:
 	add_child(_legend)
-	var rows := [["swing", "LMB", 44], ["jump", "space", 56], ["dive", "Q", 30], ["sprint", "shift", 50], ["shot", "WASD", 52], ["stats", "Tab", 38], ["pause", "P", 30]]
-	if v2:
-		rows = [["deep", "LMB", 44], ["short", "RMB", 44], ["attack", "E", 30], ["jump", "space", 56], ["lunge", "shift", 50], ["move", "WASD", 52], ["pause", "P", 30]]
+	var rows := [["deep", "LMB", 44], ["short", "RMB", 44], ["attack", "E", 30], ["jump", "space", 56], ["lunge", "shift", 50], ["move", "WASD", 52], ["pause", "P", 30]]
 	var y := 440
 	for r in rows:
 		var w: int = r[2]
@@ -164,8 +161,8 @@ func _build_tab() -> void:
 	bg.add_theme_stylebox_override("panel", K.rbox(Color("14151cea"), 22))
 	bg.size = _tab.size
 	_tab.add_child(bg)
-	var heads := ["player", "pts", "smash", "ace", "dive"]
-	var xs := [30.0, 330.0, 410.0, 495.0, 575.0]
+	var heads := ["player", "pts", "smash", "ace"]
+	var xs := [30.0, 350.0, 455.0, 560.0]
 	for i in heads.size():
 		var h := K.label(_tab, heads[i], Rect2(xs[i], 22, 90, 26), 15, Color("9aa0b5"), K.INK, 0, 700)
 		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_CENTER
@@ -207,7 +204,7 @@ func _build_menu() -> void:
 	_menu.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	K.label(_menu, "just badminton", Rect2(0, 56, 1280, 110), 84, Color.WHITE, Color("0e7d59"), 16, 900)
-	K.label(_menu, "aim with the mouse  ·  click once to swing" if v2 else "aim with the mouse  ·  hold to charge  ·  release to swing", Rect2(0, 160, 1280, 32), 22, Color("e9ecf5"), K.INK, 0, 700)
+	K.label(_menu, "aim with the mouse  ·  click once to swing", Rect2(0, 160, 1280, 32), 22, Color("e9ecf5"), K.INK, 0, 700)
 	K.label(_menu, "OPPONENT", Rect2(300, 222, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var x := 300.0
 	for k in ["easy", "medium", "hard"]:
@@ -230,9 +227,7 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  move     Shift  sprint     SPACE  hold = jump (release on the flash = BAM)     RIGHT CLICK / Q  dive\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  tap = drop / net     short hold = clear / lift     half = half smash     full = SMASH (jump for a jump smash)\nW  attack (drive, push, kill)     S  soft (drop, net, block)     A D  slice smash     backhand / around-the-head are automatic\nLow shuttle = lift     fast smash coming = block (tap) or lift (hold)     above the tape near the net = kill\nSERVE  click to toss, click again (tap = short, hold = high)          Tab  stats     P  pause     R R  restart"
-	if v2:
-		help = "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R R  restart"
+	var help := "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R R  restart"
 	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
@@ -271,7 +266,7 @@ func set_mode(new_mode: int) -> void:
 		_tab.visible = false
 		set_spot(Vector2(0.5, 0.5), 0.0)
 
-## The v2 key lights sit bottom-left: lift the chat above them and keep the hint clear of them.
+## The key lights sit bottom-left: lift the chat above them and keep the hint clear of them.
 func set_keys_visible(on: bool) -> void:
 	_chat_box.position.y = 360.0 if on else 470.0
 	_hint.position.x = 290.0 if on else 240.0
@@ -334,7 +329,6 @@ func set_tab(on: bool, m: Match = null) -> void:
 			cells[0].text = str(m.stats.points[r])
 			cells[1].text = str(m.stats.smash[r])
 			cells[2].text = str(m.stats.aces[r])
-			cells[3].text = str(m.stats.dives[r])
 		_tab_foot.text = "longest rally  %d     ·     first to %d, win by 2" % [m.longest, m.target_score]
 
 ## Spotlight for slow-mo moments: `uv` is the focus in 0..1 screen space.
@@ -374,22 +368,13 @@ func refresh(m: Match, cam: Camera3D) -> void:
 	_update_bubble(m, cam)
 
 static func _hint_for(m: Match) -> String:
-	if v2:
-		match m.phase:
-			Match.Phase.SERVE:
-				return "click to toss, click again to hit   ·   left = high, right = short, E = flick   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
-			Match.Phase.TOSS:
-				return "now click: left = high deep, right = short, E = flick" if m.server == 0 else ""
-			Match.Phase.RALLY:
-				return "left = deep  ·  right = short / block  ·  E = attack  ·  click a touch early, the game finds the contact" if m.rally < 3 else ""
-		return ""
 	match m.phase:
 		Match.Phase.SERVE:
-			return "click to toss, click again to hit   ·   tap = short serve, hold = high serve   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
+			return "click to toss, click again to hit   ·   left = high, right = short, E = flick   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
 		Match.Phase.TOSS:
-			return "now click: tap = short serve, hold = high deep serve" if m.server == 0 else ""
+			return "now click: left = high deep, right = short, E = flick" if m.server == 0 else ""
 		Match.Phase.RALLY:
-			return "tap = drop  ·  hold = clear  ·  full = smash (SPACE to jump)  ·  W attack / S soft / A D slice" if m.rally < 3 else ""
+			return "left = deep  ·  right = short / block  ·  E = attack  ·  click a touch early, the game finds the contact" if m.rally < 3 else ""
 	return ""
 
 # ---------------------------------------------------------------- internals

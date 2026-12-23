@@ -1,8 +1,8 @@
 extends SceneTree
 ## Key-light overlay + the input adapter. Standalone checks (no game scene).
-## godot --headless --path . --script tests/v2/input.gd
-const Echo = preload("res://src/v2/input_echo.gd")
-const Binder = preload("res://src/v2/input_map.gd")
+## godot --headless --path . --script tests/input.gd
+const Echo = preload("res://src/input_echo.gd")
+const Binder = preload("res://src/input_map.gd")
 const Command = preload("res://src/command.gd")
 const Match = preload("res://src/match_sim.gd")
 const AI = preload("res://src/ai.gd")
@@ -157,7 +157,7 @@ func run() -> void:
 	# --- overlay on / off must not change the match: same recorded input, same contacts, same velocities, same score
 	var outs := []
 	for with_overlay in [false, true]:
-		var m := Match.new(11, 0, true)
+		var m := Match.new(11, 0)
 		m.is_human = [true, false]
 		var c := Command.new()
 		var ad := Binder.new(c)
@@ -186,8 +186,8 @@ func run() -> void:
 		echo.queue_free()
 	check(outs[0] == outs[1], "same recorded input: identical match and log with the overlay on and off")
 	check(outs[0].length() > 5000, "the recorded run actually played (%d chars)" % outs[0].length())
-	print("v2 input checks=%d failed=%d" % [checks, fails])
+	print("input checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)
 
 func Telemetry_csv(m: Match) -> String:
-	return preload("res://src/v2/telemetry.gd").to_csv(m.log_rows)
+	return preload("res://src/telemetry.gd").to_csv(m.log_rows)

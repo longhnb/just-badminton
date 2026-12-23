@@ -1,16 +1,16 @@
 extends Control
-## Local visual observer of the player's keys (gameplay_v2). Full Rect under the match CanvasLayer.
+## Local visual observer of the player's keys. Full Rect under the match CanvasLayer.
 ## It never writes a Command, never calls set_input_as_handled and never touches the Input singleton's
 ## state; it only draws what `observe` was told. Adapted from the review's InputEcho.gd with these changes:
 ##  - a tile stays lit while ANY source is held (J and the left button both light "L", arrows light WASD)
 ##  - the tap flash and the outcome text are timestamps read at draw time, not state mutated in _process
 ##  - labels follow the game's keycode bindings (see input_map.gd), so AZERTY is mirrored correctly
 @export var listen_directly: bool = false     # the game feeds it through input_map.gd; true is for the standalone demo
-@export var show_modifier: bool = true        # Q is a real binding in v2 (cut / half power)
+@export var show_modifier: bool = true        # Q is a real binding (cut / half power)
 @export var show_result: bool = false         # practice only
 @export var bottom_offset: float = 0.0
 @export var margin_left: float = 18.0
-const InputMap2 = preload("res://src/v2/input_map.gd")
+const InputAdapter = preload("res://src/input_map.gd")
 const TILES := ["W", "A", "S", "D", "Q", "E", "Shift", "Space", "L", "R"]
 const PALE := Color("f4fffe")
 const INK := Color("132331")
@@ -59,7 +59,7 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not listen_directly or not _enabled or not is_visible_in_tree():
 		return
-	for l: Array in InputMap2.lights_of(event):
+	for l: Array in InputAdapter.lights_of(event):
 		observe(l[0], l[1], l[2])
 
 func is_held(tile: String) -> bool:

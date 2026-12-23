@@ -1,10 +1,10 @@
 extends RefCounted
-## gameplay_v2: ONE pending command per player. Press once on the edge, plan the contact by forecasting feet
+## ONE pending command per player. Press once on the edge, plan the contact by forecasting feet
 ## and shuttle with the same integrators as the match, lock ~33 ms before, hit only at the planned tick.
-const S = preload("res://src/v2/stroke.gd")
-const Solver = preload("res://src/v2/solver.gd")
-const M = preload("res://src/v2/steps.gd")
-const R = preload("res://src/v2/rig.gd")
+const S = preload("res://src/stroke.gd")
+const Solver = preload("res://src/solver.gd")
+const M = preload("res://src/steps.gd")
+const R = preload("res://src/rig.gd")
 var window := R.WINDOW
 var window_assist := R.WINDOW_ASSIST
 var lock_ticks := R.LOCK

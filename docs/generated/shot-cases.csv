@@ -1,4 +1,4 @@
-id,command,modifier,serve_side,incoming_fast,prepared,feet_y,feet_z,cork_x,cork_y,cork_z,expected_kind,expected_pose,expected_cut,actual_kind,actual_wanted,actual_pose,actual_cut,actual_downgrade,pose_error,v2_pass,difference,reachable_at_y,kind_at_that_y
+id,command,modifier,serve_side,incoming_fast,prepared,feet_y,feet_z,cork_x,cork_y,cork_z,expected_kind,expected_pose,expected_cut,actual_kind,actual_wanted,actual_pose,actual_cut,actual_downgrade,pose_error,actual_pass,difference,reachable_at_y,kind_at_that_y
 1,safe,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,high_serve,FH,false,high_serve,high_serve,FH,false,,,true,,,
 2,soft,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,short_serve,FH,false,short_serve,short_serve,FH,false,,,true,,,
 3,attack,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,flick,FH,false,flick,flick,FH,false,,,true,,,

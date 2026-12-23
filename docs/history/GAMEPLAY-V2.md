@@ -1,20 +1,12 @@
 # gameplay_v2: điều khiển một lần bấm
 
-Viết cho Long. Trạng thái: **đã chạy được trong game thật sau cờ, mặc định tắt; cảm giác điều khiển chưa được ai chơi thử.** Không có dòng nào dưới đây là "PASS cảm giác".
+Viết cho Long.
 
-## Bật / tắt
-
-| Cách | Bật | Tắt |
-|---|---|---|
-| Dòng lệnh | `godot --path . -- --v2` | `--v1` hoặc bỏ cờ |
-| Biến môi trường | `GAMEPLAY_V2=1` | bỏ biến |
-| Web | `index.html?v2=1` (chưa thử trên trình duyệt) | bỏ query |
-
-Cờ không được lưu. Khi tắt, `tests/verify.gd` vẫn 102/102 và không có đường mã v2 nào chạy.
+**Cập nhật 24/12/2026:** đây là cách chơi duy nhất. V1 (giữ để tích lực, stamina, BAM jump, lao người) và cờ `--v2` / `GAMEPLAY_V2` / `?v2=1` đã bị xoá; `--v2` còn gõ cũng không sao, game bỏ qua. Phần dưới là **ghi chép lịch sử** từ lúc còn hai chế độ: các so sánh với V1, `tests/v2/trace_v1.gd` và `tests/v2/compare.gd` chỉ còn trong commit `e3b6416`.
 
 **v2.1 (23/12/2026):** thêm phím sáng, nhật ký CSV từng lần bấm, nhãn kết quả chế độ tập, sửa Q (chốt ở cạnh nhấn) và đồng bộ vợt với điểm chạm. Xem [v2/AUDIT-V2.1.md](v2/AUDIT-V2.1.md). Bảng "Chưa làm" bên dưới vẫn đúng, trừ dòng CSV nay có thêm cột.
 
-Phím khi bật: trái hoặc `J` phông/nâng · phải hoặc `K` bỏ nhỏ/chặn · `E` tấn công · giữ `Q` khi bấm = cắt hoặc nửa lực · `Space` nhảy · `Shift` + hướng rướn một bước dài. Chỉ nhận cạnh nhấn: nhả chuột và giữ phím không làm gì. Chú thích phím và dòng gợi ý trong game đổi theo cờ; v2.1 chỉ thêm một cụm phím nhỏ trong suốt ở góc trái dưới (có thể ẩn).
+Phím: trái hoặc `J` phông/nâng · phải hoặc `K` bỏ nhỏ/chặn · `E` tấn công · giữ `Q` khi bấm = cắt hoặc nửa lực · `Space` nhảy · `Shift` + hướng rướn một bước dài. Chỉ nhận cạnh nhấn: nhả chuột và giữ phím không làm gì. v2.1 chỉ thêm một cụm phím nhỏ trong suốt ở góc trái dưới (có thể ẩn).
 
 ## Bước 1: lỗi nằm ở đâu trong code thật (v1)
 

@@ -1,6 +1,6 @@
 extends RefCounted
-## gameplay_v2 locomotion, hitter-local (+Z towards own baseline, facing -Z). No automatic path to the shuttle.
-const R = preload("res://src/v2/rig.gd")
+## locomotion, hitter-local (+Z towards own baseline, facing -Z). No automatic path to the shuttle.
+const R = preload("res://src/rig.gd")
 const DT := R.H
 var feet := Vector3.ZERO
 var velocity := Vector3.ZERO
@@ -12,6 +12,7 @@ var axis := Vector2.ZERO
 var balance := 1.0
 var tired := 0
 var jump_request := 0
+var lunge_wait := 0               # Shift is down, the direction key has not arrived yet
 var lo := Vector2(-99.0, -99.0)   # local clamp (x, z)
 var hi := Vector2(99.0, 99.0)
 
@@ -25,10 +26,20 @@ func tick(stick: Vector2, jump := false, lunge := false) -> void:
 		jump_request = 10
 	var grounded := feet.y <= 0 and velocity.y <= 0
 	if grounded and settle == 0 and burst == 0:
-		if lunge:
+		var aimed := dir.length() > 0.01
+		var go := (lunge or lunge_wait > 0) and aimed
+		if lunge and not aimed:
+			lunge_wait = R.LUNGE_GRACE
+		elif lunge_wait > 0 and not aimed:
+			lunge_wait -= 1
+			go = lunge_wait == 0          # no direction came: forward, towards the net
+		if go:
+			lunge_wait = 0
 			burst = 19
 			jump_request = 0
-			axis = dir.normalized() if dir.length() > 0.01 else Vector2.UP
+			axis = dir.normalized() if aimed else Vector2.UP
+		elif lunge_wait > 0:
+			jump_request = 0
 		elif jump_request > 0:
 			velocity.y = R.JUMP_V
 			grounded = false
@@ -90,6 +101,7 @@ func forecast_copy():
 	c.split = split
 	c.phase = phase
 	c.jump_request = jump_request
+	c.lunge_wait = lunge_wait
 	c.balance = balance
 	c.lo = lo
 	c.hi = hi

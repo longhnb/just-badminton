@@ -1,5 +1,7 @@
 # Just Volleyball → Just Badminton: phân tích & quyết định thiết kế
 
+> **24/12/2026:** các mục nói về điều khiển giữ-để-tích-lực, stamina, BAM jump, lao người, và việc chọn cú trong `shots.gd` mô tả bản V1 đã bị xoá. Cách chơi hiện tại: [README](../README.md). Ghi chép cũ: [history/GAMEPLAY-V2.md](history/GAMEPLAY-V2.md).
+
 Tài liệu này ghi lại những gì **đã quan sát được** ở *just volleyball* (temkosoft, Steam) và cách chúng được chuyển sang cầu lông trong repo này. Mục đích: lần sau ai (người hay agent) đụng vào dự án đều hiểu *vì sao* game dùng ngắm bằng chuột + giữ/thả để vung thay vì phím J/K/L chọn sẵn cú đánh, và vì sao camera/sân/HUD trông như hiện tại. (Prototype đầu tiên đã được gỡ khỏi repo.)
 
 ## 1. Vì sao các bản trước "không giống"

@@ -1,14 +1,14 @@
 extends SceneTree
-## gameplay_v2 through the real Match (same Command the human and the AI use).
-## godot --headless --path . --script tests/v2/sim.gd
+## One-press gameplay through the real Match (same Command the human and the AI use).
+## godot --headless --path . --script tests/sim.gd
 const Match = preload("res://src/match_sim.gd")
 const AI = preload("res://src/ai.gd")
 const Command = preload("res://src/command.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Court = preload("res://src/court.gd")
-const R = preload("res://src/v2/rig.gd")
-const Solver = preload("res://src/v2/solver.gd")
-const Telemetry = preload("res://src/v2/telemetry.gd")
+const R = preload("res://src/rig.gd")
+const Solver = preload("res://src/solver.gd")
+const Telemetry = preload("res://src/telemetry.gd")
 const K := Court.K
 var fails := 0
 var checks := 0
@@ -23,7 +23,7 @@ func check(ok: bool, what: String) -> void:
 
 ## Opponent (far side) has just jump-smashed from (0, 2.88, -4.8) to (0, 0, +5.4); we are the near player.
 func smash_scene(recv_x := 0.3) -> Match:
-	var m := Match.new(11, 1, true)
+	var m := Match.new(11, 1)
 	m.phase = Match.Phase.RALLY
 	m.last_hitter = 1
 	m.rally = 2
@@ -60,16 +60,8 @@ func defend(at: int, hit: String, recv_x := 0.3, mod := false) -> Dictionary:
 	res["contacts"] = contacts
 	return res
 
-func test_flag_and_rig() -> void:
+func test_rig() -> void:
 	check(R.SHOULDER_Y == Athlete.SHOULDER_Y, "rig shoulder equals the athlete's")
-	check(not Match.new(11, 0).gameplay_v2, "flag is off by default")
-	# flag off: the new Command fields do nothing and the hold/release swing still works
-	var m := Match.new(11, 0)
-	var h := Command.new()
-	h.hit = "safe"
-	for i in 200:
-		m.tick(h, Command.new())
-	check(m.phase == Match.Phase.SERVE, "flag off: Command.hit is ignored (no toss)")
 
 func test_one_press_one_contact() -> void:
 	var r := defend(25, "soft")
@@ -94,7 +86,7 @@ func test_one_press_one_contact() -> void:
 
 func test_stale_command_dies() -> void:
 	# we press attack while the opponent is still serving; the held intent must not fire on their serve
-	var m := Match.new(11, 1, true)
+	var m := Match.new(11, 1)
 	var h := Command.new()
 	var o := Command.new()
 	var served := false
@@ -120,7 +112,7 @@ func test_stale_command_dies() -> void:
 	check(hits_by[0] == 0, "a press from before their serve did not carry over")
 
 func test_serve() -> void:
-	var m := Match.new(11, 0, true)
+	var m := Match.new(11, 0)
 	var h := Command.new()
 	var o := Command.new()
 	for i in 90:
@@ -149,7 +141,7 @@ func test_serve() -> void:
 	# all three serves are legal from both sides
 	for cmdn in ["safe", "soft", "attack"]:
 		for first in [0, 1]:
-			var s := Match.new(11, first, true)
+			var s := Match.new(11, first)
 			var c0 := Command.new()
 			var c1 := Command.new()
 			var sv: Command = [c0, c1][first]
@@ -178,7 +170,7 @@ func state_hash(m: Match) -> String:
 func test_determinism_and_ai() -> void:
 	var out := []
 	for rep in 2:
-		var m := Match.new(11, 0, true)
+		var m := Match.new(11, 0)
 		var a0 := AI.new(0, "medium", 5)
 		var a1 := AI.new(1, "hard", 9)
 		var n := 0
@@ -186,7 +178,7 @@ func test_determinism_and_ai() -> void:
 			m.tick(a0.think(m), a1.think(m))
 			n += 1
 		out.append(state_hash(m) + "|" + str(n) + "|" + str(m.log_rows.size()))
-		check(m.phase == Match.Phase.OVER, "AI v2 match finishes")
+		check(m.phase == Match.Phase.OVER, "AI match finishes")
 	check(out[0] == out[1], "same inputs -> same match (%s)" % out[0])
 	# difficulty ladder survives the new controls
 	var rows := {}
@@ -194,7 +186,7 @@ func test_determinism_and_ai() -> void:
 		var w := 0
 		var l := 0
 		for sd in [21, 22, 23]:
-			var m := Match.new(11, 0, true)
+			var m := Match.new(11, 0)
 			var a0 := AI.new(0, pair[0], sd)
 			var a1 := AI.new(1, pair[1], sd + 5)
 			var n := 0
@@ -204,7 +196,7 @@ func test_determinism_and_ai() -> void:
 			w += m.score[0]
 			l += m.score[1]
 		rows[pair[1]] = [w, l]
-	print("novice points vs easy/medium/hard (v2): ", rows)
+	print("novice points vs easy/medium/hard: ", rows)
 	var share := func(k): return float(rows[k][0]) / float(maxi(1, rows[k][0] + rows[k][1]))
 	check(share.call("easy") > share.call("medium") and share.call("medium") >= share.call("hard"), "ladder: easy > medium >= hard for the same casual player")
 
@@ -224,11 +216,11 @@ func test_telemetry() -> void:
 		check(why != "", "a miss always carries a reason (%s)" % why)
 
 func _initialize() -> void:
-	test_flag_and_rig()
+	test_rig()
 	test_one_press_one_contact()
 	test_stale_command_dies()
 	test_serve()
 	test_telemetry()
 	test_determinism_and_ai()
-	print("v2 sim checks=%d failed=%d" % [checks, fails])
+	print("sim checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)

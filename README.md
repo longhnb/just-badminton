@@ -1,6 +1,6 @@
 # Just Badminton
 
-Game cầu lông 3D chibi chạy trên trình duyệt (Godot 4.8, GL Compatibility / WebGL2, single-thread), lấy cảm hứng trực tiếp từ cách chơi và giao diện của *just volleyball* (temkosoft): camera cao sau lưng nhìn chếch xuống, **ngắm bằng chuột**, **giữ để tích lực – thả để vung**, nhảy tích lực + BAM jump, stamina, lao người cứu cầu.
+Game cầu lông 3D chibi chạy trên trình duyệt (Godot 4.8, GL Compatibility / WebGL2, single-thread), lấy cảm hứng trực tiếp từ cách chơi và giao diện của *just volleyball* (temkosoft): camera cao sau lưng nhìn chếch xuống, **ngắm bằng chuột**, **mỗi cú đánh là một lần bấm**, nhảy để đập và rướn người cứu cầu.
 
 > Đây là tác phẩm cầu lông riêng với nhân vật, sân và âm thanh riêng; không dùng tài sản của game gốc. Phân tích chi tiết và lý do thiết kế: [docs/JV-ANALYSIS.md](docs/JV-ANALYSIS.md).
 
@@ -11,64 +11,74 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Thao tác | Phím / chuột |
 |---|---|
 | Di chuyển | `W A S D` hoặc mũi tên |
-| Nước rút (tốn stamina) | `Shift` / `Ctrl` hoặc **nhấn đôi W** |
+| Rướn một bước dài | `Shift` + hướng (bấm `Shift` sớm hơn hướng một chút vẫn tính; chỉ `Shift` thì rướn lên lưới) |
+| Nhảy | `Space` (bấm rồi đánh khi đang lên để đập) |
 | **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
-| **Đánh** | **Giữ chuột trái** để tích lực, **thả** để vung: tap = bỏ nhỏ/gài lưới · giữ ngắn = phông (clear/lift) · giữa = đập nửa lực · đầy = **smash** |
-| Nhảy | Giữ `Space` (vòng xanh dưới chân đầy dần), thả để nhảy. Thả khi vòng **nhấp nháy trắng** = **BAM jump** (siêu cao, hết stamina) |
-| Smash | Cầu ở cao và trước vai; nhảy (`Space`) rồi thả chuột gần **đỉnh nhảy** = jump smash (mạnh hơn đứng đập) |
-| Đổi kiểu cú (giữ lúc chạm) | `W` tấn công (drive, đẩy, vồ) · `S` mềm (bỏ nhỏ, gài lưới, chặn) · `A` `D` chém cầu tạo xoáy |
-| Lao người | Chuột phải hoặc `Q` (nằm 0.5 s sau đó) |
-| Giao cầu | Click = tung, click lần nữa = đánh. Tap = giao ngắn, giữ = giao cao sâu. Ngắm vào ô chéo (vòng xanh = hợp lệ, đỏ = lỗi) |
+| Đánh sâu (phông / nâng) | Chuột trái hoặc `J` |
+| Đánh ngắn (bỏ nhỏ / chặn) | Chuột phải hoặc `K` |
+| Tấn công (đập / drive / đẩy) | `E` |
+| Cắt cầu / nửa lực | Giữ `Q` khi bấm cú đánh |
+| Giao cầu | Bấm để tung, bấm lần nữa để đánh: trái = giao cao, phải = giao ngắn, `E` = giao vút. Ngắm vào ô chéo |
 | Bảng thống kê | giữ `Tab` |
+| Cụm phím sáng góc trái dưới | `H` ẩn/hiện |
+| Chế độ tập (hiện kết quả từng lần bấm) | `T`, hoặc `godot --path . -- --practice`, hoặc `?practice=1` trên URL bản web |
 | Tạm dừng / chơi lại | `P` hoặc `Esc` / `R` hai lần trong 2 giây (hết trận: một lần) |
+
+Chỉ **lúc bấm xuống** mới có tác dụng: giữ phím hay nhả chuột không làm gì. Bấm sớm một chút cũng được, game tự chọn điểm chạm tốt nhất trong 0,2 giây (khoảng 0,33 giây khi đỡ cú tấn công).
 
 ### Các cú đánh
 
-Cú được chọn từ **độ cao cầu, khoảng cách tới lưới, lực tích, phím WASD** và cầu đang ở bên nào người (thuận tay / trái tay / choàng đầu – tự động, nhân vật đổi tư thế vợt):
+Cú được chọn từ **nút bạn bấm, độ cao chạm cầu, khoảng cách tới lưới** và cầu đang tới nhanh hay chậm. Thuận tay / trái tay / choàng đầu là tự động.
 
-| Cú | Khi nào |
-|---|---|
-| Giao ngắn / giao cao | Tap / giữ khi giao |
-| Smash, **jump smash** | Cầu cao (≥ 1.85 m) trước người, lực đầy (đang nhảy = mạnh hơn) |
-| Đập nửa lực (half smash) | Cầu cao, lực giữa |
-| Chém cầu (slice) | Cầu cao + `A`/`D` |
-| Clear / phông cao (lob) | Cầu ở tầm ngực–đầu, lực nhẹ–vừa |
-| Lift | Cầu thấp (dưới ~1 m), đánh sâu về cuối sân |
-| Bỏ nhỏ (drop) | Tap hoặc `S` khi cầu cao/ngang |
-| Gài lưới (net shot) | Tap/`S` khi cầu thấp sát lưới |
-| Drive | `W` khi cầu ngang vai, đánh phẳng nhanh |
-| Đẩy (push) | `W` khi cầu thấp ở gần lưới, đẩy phẳng về cuối sân |
-| Vồ (kill) | Cầu ở trên mép lưới, đứng sát lưới, giữ chuột (không tap, không `S`) |
-| Chặn / đỡ đập (block) | Khi đối phương smash/drive nhanh: tap = chặn ngắn, giữ đầy = lift cứu cầu |
-| Backhand / choàng đầu | Tự động theo vị trí cầu so với người; lực thấp hơn chút (backhand không smash trọn lực) |
+| Nút | Tình huống | Cú |
+|---|---|---|
+| Trái / `J` | Sát lưới, cầu trên mép lưới | Vồ (kill) |
+| | Đang nhảy, cầu cao trước người, không phải trái tay | **Jump smash** (tư thế xấu: nửa lực) |
+| | Cầu cao | Phông (clear) |
+| | Cầu thấp, hoặc đang đỡ cú nhanh | Nâng (lift) |
+| Phải / `K` | Đang đỡ cú nhanh | Chặn (block) |
+| | Sát lưới | Gài lưới (net shot) |
+| | Còn lại | Bỏ nhỏ (drop) |
+| `E` | Cầu rất thấp | Lift, hoặc chặn nếu cầu nhanh |
+| | Sát lưới | Đẩy (push) |
+| | Cầu cao trước người, không phải trái tay | **Smash** (tư thế xấu: nửa lực) |
+| | Còn lại | Drive |
+
+Giữ `Q` khi bấm: đập thành đập nửa lực, bỏ nhỏ/gài lưới thành cú cắt. Cú nào không thể đánh được từ vị trí đó thì game hạ xuống drive hoặc lift.
 
 Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30) và sân; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
 
 Vòng quanh cầu khi cầu trong tầm vợt: **trắng** = chạm được, **xanh lơ nhấp nháy** = điểm ngọt.
 
-## Điều khiển thử nghiệm `gameplay_v2`
+## Log
 
-Mặc định **tắt** (game chơi như cũ). Bật bằng `--v2` (`godot --path . -- --v2`), biến môi trường `GAMEPLAY_V2=1`, hoặc `?v2=1` trên URL bản web. Tắt lại bằng `--v1`/bỏ biến/bỏ query. Mỗi hành động là **một lần bấm**: chuột trái = phông/nâng, chuột phải = bỏ nhỏ/chặn, `E` = tấn công, `Q` giữ khi bấm = cắt/nửa lực, `Space` = nhảy, `Shift` + hướng = rướn. Trong v2 có cụm phím sáng ở góc trái dưới (`H` ẩn/hiện) và nhãn kết quả chế độ tập (`T`). Chi tiết, số đo và phần chưa kiểm chứng: [docs/GAMEPLAY-V2.md](docs/GAMEPLAY-V2.md); phím sáng, nhật ký CSV, bảng audit: [docs/v2/AUDIT-V2.1.md](docs/v2/AUDIT-V2.1.md).
+Hai file cục bộ trong `user://`, không gửi đi đâu: `press_log.csv` (mỗi lần bấm một dòng, ghi nối tiếp, cột `session` phân biệt các lần mở game) và `match-reset-debug.jsonl`. File quá 1 MB được đổi thành `.old` (trừ khi đường dẫn được chỉ định bằng `MATCH_RESET_LOG`). Chạy headless (test) thì ghi vào file `_headless` riêng.
 
 ## Kiểm thử
 
 ```sh
-godot --headless --path . --script tests/verify.gd     # ~100 kiểm tra (gồm 3072 cú đánh thử mọi chuột/lực/phím), exit code 1 nếu lỗi
-godot --headless --path . --script tests/v2/accept.gd  # gameplay_v2: rướn cứu 3 m, đỡ đập 61 thời điểm, lưới 810 cú
-godot --headless --path . --script tests/v2/sim.gd     # gameplay_v2 qua Match thật: một lần bấm một cú, giao cầu, tính xác định, AI
-godot --headless --path . --script tests/v2/paths.gd   # gameplay_v2 từng nhánh qua adapter thật, log CSV, đồng bộ vợt
-godot --headless --path . --script tests/v2/input.gd   # cụm phím sáng + adapter + Q
-godot --headless --path . --script tests/v2/flow.gd -- --v2   # cảnh game thật: phím, tạm dừng, focus
-godot --headless --path . --script tests/v2/cases.gd   # 24 ca của review chạy trên mã game
-godot --headless --path . --script tests/v2/compare.gd -- --out=docs/v2/compare-smash-defence.csv   # trước/sau trên cùng một cầu đập
+export HOME="$(mktemp -d)"    # chạy trong một terminal riêng: test không đụng cài đặt và log thật
+godot --headless --path . --script tests/verify.gd     # luật, giao cầu, tên cú, trận AI, camera, HUD; exit code 1 nếu lỗi
+godot --headless --path . --script tests/accept.gd     # lớp quyết định cú: rướn cứu 3 m, đỡ đập 61 thời điểm, lưới 810 cú
+godot --headless --path . --script tests/sim.gd        # qua Match thật: một lần bấm một cú, giao cầu, tính xác định, AI
+godot --headless --path . --script tests/paths.gd      # từng nhánh qua adapter thật, log CSV, đồng bộ vợt
+godot --headless --path . --script tests/input.gd      # cụm phím sáng + adapter + Q
+godot --headless --path . --script tests/flow.gd       # cảnh game thật: phím, tạm dừng, focus
+godot --headless --path . --script tests/cases.gd      # 24 ca của review chạy trên mã game
+godot --headless --path . --script tests/gait.gd       # bàn chân không trượt khi chạy, đổi hướng, xoay
+godot --headless --path . --script tests/reset.gd      # phím R và nhật ký reset trận
+godot --headless --path . --script tests/regressions.gd   # các lỗi đã sửa, không cho quay lại
+godot --headless --path . --script tests/no_versions.gd   # không số phiên bản nào trong tên file và code
 ```
+
+Một số script thoát mã 0 ngay cả khi lỗi cú pháp, nên kiểm cả `SCRIPT ERROR` trong output.
 
 Chụp hình có điều khiển (ổn định, không phụ thuộc cửa sổ):
 
 ```sh
 mkdir -p /tmp/shots
 godot --path . --resolution 1280x720 --write-movie /tmp/x.avi --fixed-fps 60 -- \
-  --demo --level=hard --shots=2.4,3.5 --out=/tmp/shots     # thêm --pose=dive|bam|charge
+  --demo --level=hard --shots=2.4,3.5 --out=/tmp/shots
 ```
 
 ## Xuất bản web
@@ -87,10 +97,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web   # mở http
 
 ```
 main.tscn            cảnh gốc (chỉ gắn src/game.gd)
-src/                 toàn bộ game (xem docs/JV-ANALYSIS.md mục 4)
+src/                 toàn bộ game, một phiên bản duy nhất (xem docs/JV-ANALYSIS.md mục 4)
 assets/fonts/        Nunito (SIL OFL 1.1, kèm OFL.txt) – phông tròn cho toàn bộ UI
-tests/verify.gd      hồi quy headless
+tests/               kiểm thử headless
 docs/                phân tích thiết kế (JV-ANALYSIS.md), brainstorm
+docs/generated/      file do test ghi ra
+docs/history/        review và số đo của các phiên bản cũ, không còn mô tả code hiện tại
 docs/reference-videos/  video gameplay tham chiếu (git bỏ qua, ~900 MB)
 ```
 

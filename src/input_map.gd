@@ -1,5 +1,5 @@
 extends RefCounted
-## gameplay_v2 input adapter: the ONE place that turns InputEvents into Command pulses and into the key
+## input adapter: the ONE place that turns InputEvents into Command pulses and into the key
 ## lights of the on-screen overlay. game.gd and the tests both go through it, so what the overlay shows
 ## and what the game receives cannot drift apart.
 ##

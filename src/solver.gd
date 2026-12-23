@@ -1,6 +1,6 @@
 extends RefCounted
-## gameplay_v2 shot solver. Same semi-implicit step as the live match (Flight.advance), so planning == flight.
-const R = preload("res://src/v2/rig.gd")
+## shot solver. Same semi-implicit step as the live match (Flight.advance), so planning == flight.
+const R = preload("res://src/rig.gd")
 const Flight = preload("res://src/flight.gd")
 const Court = preload("res://src/court.gd")
 const H := Flight.DT

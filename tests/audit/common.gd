@@ -28,10 +28,6 @@ func boot() -> void:
 	root.add_child(sampler)
 	await ticks(4)
 
-func config() -> String:
-	var a := OS.get_cmdline_user_args()
-	return "--v2" if "--v2" in a else ("--v1" if "--v1" in a else "default")
-
 func arg(name: String, fallback: String) -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--%s=" % name):

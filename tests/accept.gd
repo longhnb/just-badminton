@@ -1,14 +1,14 @@
 extends SceneTree
-## gameplay_v2 acceptance on the isolated decision layer (no Match, no view):
+## acceptance on the isolated decision layer (no Match, no view):
 ##   1. footwork: 3 m start, walk misses, lunge saves, 3.4 m still misses
 ##   2. block:    jump smash defence, press at every tick 0..60, normal and assisted
 ##   3. grid:     every intent x position resolves to a legal landing
-## godot --headless --path . --script tests/v2/accept.gd
-const R = preload("res://src/v2/rig.gd")
-const Solver = preload("res://src/v2/solver.gd")
-const Stroke = preload("res://src/v2/stroke.gd")
-const Steps = preload("res://src/v2/steps.gd")
-const Win = preload("res://src/v2/window.gd")
+## godot --headless --path . --script tests/accept.gd
+const R = preload("res://src/rig.gd")
+const Solver = preload("res://src/solver.gd")
+const Stroke = preload("res://src/stroke.gd")
+const Steps = preload("res://src/steps.gd")
+const Win = preload("res://src/hit_window.gd")
 const Court = preload("res://src/court.gd")
 const K := R.K
 var fails := 0

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Diagnostic play session: runs the game from source (a debug build, so every log entry carries a stack
 # trace) and writes the match-reset evidence into build/diagnostics/. Nothing is sent anywhere.
-#   tools/diagnostic-play.command            default gameplay
-#   tools/diagnostic-play.command --v2       gameplay_v2
-# Double-clicking the file in Finder starts the default gameplay.
+#   tools/diagnostic-play.command              play
+#   tools/diagnostic-play.command --practice   play, with the confirmed result shown under the keys
+# Double-clicking the file in Finder starts the game.
 cd "$(dirname "$0")/.." || exit 1
 godot_bin="${GODOT:-godot}"
 command -v "$godot_bin" >/dev/null || { echo "godot not found: brew install --cask godot"; exit 1; }

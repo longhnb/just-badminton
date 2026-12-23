@@ -1,6 +1,6 @@
 extends "res://tests/audit/common.gd"
-## WASD only never dives / lunges: counted per physics tick, with the match phases counted separately.
-##   godot --headless --fixed-fps 60 --path . --script tests/audit/wasd.gd -- [--v1|--v2]
+## WASD only never lunges: counted per physics tick, with the match phases counted separately.
+##   godot --headless --fixed-fps 60 --path . --script tests/audit/wasd.gd 
 ## Suites: serve_wait   the player holds the serve, nobody hits (no rally can start)
 ##         cpu_serves   the serve is handed to the CPU whenever the player has it (forced_serves, NOT rallies)
 ##         rally_play   WASD steers to the shuttle and hit keys / clicks return it (still no Shift, Q, E, RMB)
@@ -33,7 +33,7 @@ func _sample() -> void:
 	prev_phase = m.phase
 	for i in 2:
 		var a = m.ath[i]
-		var active: bool = (a.steps.burst > 0) if game.v2 else a.dive_t > 0.0
+		var active: bool = a.steps.burst > 0
 		if active and not prev_active[i]:
 			c["player_activations" if i == 0 else "cpu_activations"] += 1
 		prev_active[i] = active
@@ -53,7 +53,7 @@ func _start() -> void:
 func _end(name: String) -> void:
 	counting = false
 	release_all()
-	print("WASD config=%s v2=%s suite=%s %s" % [config(), game.v2, name, JSON.stringify(c)])
+	print("WASD suite=%s %s" % [name, JSON.stringify(c)])
 
 ## Long holds, diagonals, double taps, opposite keys, rolling overlap. 30 s.
 func _pattern30() -> void:
@@ -108,17 +108,11 @@ func _play_tick(t: int, hitting: Array) -> void:
 	if hitting[0] > 0:
 		hitting[0] -= 1
 		if hitting[0] == 0:
-			if game.v2:
-				key(KEY_J, false)
-			else:
-				mouse(MOUSE_BUTTON_LEFT, false)
+			key(KEY_J, false)
 	elif (serve or rally) and t - hitting[1] > 20:
-		hitting[0] = 2 if serve or game.v2 else 18
+		hitting[0] = 2
 		hitting[1] = t
-		if game.v2:
-			key(KEY_J, true)
-		else:
-			mouse(MOUSE_BUTTON_LEFT, true)
+		key(KEY_J, true)
 
 func _run() -> void:
 	await boot()

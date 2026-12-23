@@ -1,5 +1,5 @@
 extends RefCounted
-## gameplay_v2 local log. One row per press with its FINAL state, plus one `flight_end` row per flight
+## local log. One row per press with its FINAL state, plus one `flight_end` row per flight
 ## (also when nobody pressed). Rows join on match_id + flight_id + press_id; player is 0 / 1.
 ## Coordinates are hitter-local metres (x to the hitter's right, z away from the net towards the own baseline),
 ## the same frame as the 24 review cases. `cork` is the shuttle; the racket centre is not modelled, a contact
@@ -9,7 +9,7 @@ const COLUMNS := ["event", "match_id", "flight_id", "press_id", "actor", "player
 	"press_tick", "lock_tick", "contact_tick", "incoming", "wanted", "kind", "downgrade", "hand", "cut", "q",
 	"press_foot_x", "press_foot_y", "press_foot_z", "press_cork_x", "press_cork_y", "press_cork_z",
 	"foot_x", "foot_y", "foot_z", "cork_x", "cork_y", "cork_z", "reach_radius", "reach_error",
-	"aim", "landing", "landed", "result", "frame_ms", "rtt_ms"]
+	"aim", "landing", "landed", "result", "frame_ms", "rtt_ms", "session"]
 const FLOATS := ["frame_ms", "q", "reach_radius", "reach_error", "foot_x", "foot_y", "foot_z", "cork_x", "cork_y", "cork_z",
 	"press_foot_x", "press_foot_y", "press_foot_z", "press_cork_x", "press_cork_y", "press_cork_z"]
 
@@ -35,7 +35,34 @@ static func to_csv(rows: Array) -> String:
 		out.append(",".join(cells))
 	return "\n".join(out) + "\n"
 
-static func write(path: String, rows: Array) -> void:
+const MAX_LOG_BYTES := 1024 * 1024
+
+## A log that has grown past the cap moves to `<path>.old` (one generation is kept).
+static func rotate(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < MAX_LOG_BYTES:
+		return
+	f.close()
+	DirAccess.remove_absolute(path + ".old")
+	DirAccess.rename_absolute(path, path + ".old")
+
+## Adds rows to the CSV. A file written with other columns (an older build) is set aside, not mixed.
+## Returns false when nothing could be written.
+static func append(path: String, rows: Array) -> bool:
+	rotate(path)
+	var text := to_csv(rows)
+	var header := ",".join(COLUMNS)
+	var old := FileAccess.open(path, FileAccess.READ_WRITE)
+	if old != null and old.get_line() == header:
+		old.seek_end()
+		old.store_string(text.substr(header.length() + 1))
+		return true
+	if old != null and old.get_length() > 0:       # an empty file is simply overwritten
+		old.close()
+		DirAccess.remove_absolute(path + ".old")
+		DirAccess.rename_absolute(path, path + ".old")
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(to_csv(rows))
+	if f == null:
+		return false
+	f.store_string(text)
+	return true

@@ -1,14 +1,16 @@
 extends RefCounted
 ## Diagnostic log for unexpected match resets: one JSON line per (re)initialisation of the match or drop
-## in the score, with the input that led to it. Appended to a local file, never cleared, nothing is sent.
+## in the score, with the input that led to it. Appended to a local file (the default file is rotated to .old when large), nothing is sent.
 ## macOS: ~/Library/Application Support/Godot/app_userdata/Just Badminton/match-reset-debug.jsonl
 ## Web: the same lines are printed to the browser console.
 
+const Telemetry = preload("res://src/telemetry.gd")
 const PATH := "user://match-reset-debug.jsonl"
 const HEADLESS_PATH := "user://match-reset-headless.jsonl"      # tests and CI: nobody is playing
 const KEEP_MS := 10000      # input history carried by every entry
 
 var path := PATH
+var rotates := true          # only the automatic log: a path named on purpose keeps everything
 var session := "%d-%d" % [int(Time.get_unix_time_from_system()), randi() % 10000]
 var history: Array = []
 var held := {}              # keycode -> true, as seen by the game's _input
@@ -19,6 +21,7 @@ func _init() -> void:
 	var override := OS.get_environment("MATCH_RESET_LOG")
 	if override != "":
 		path = override
+		rotates = false
 
 ## Call for every key / mouse button event, before the game acts on it.
 func record(e: InputEvent) -> void:
@@ -82,6 +85,8 @@ func write(reason: String, info: Dictionary) -> void:
 	}
 	entry.merge(info)
 	var line := JSON.stringify(entry)
+	if rotates:
+		Telemetry.rotate(path)
 	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	if f == null:
 		push_warning("match-reset log not writable: %s" % path)

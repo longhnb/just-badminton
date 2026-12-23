@@ -1,7 +1,7 @@
 extends "res://tests/audit/common.gd"
 ## Planted-foot slip of the real CharView.
 ##   godot --headless --path . --script tests/audit/anim.gd -- --part=constant
-##   godot --headless --fixed-fps 120 --path . --script tests/audit/anim.gd -- --part=match --fps=120 [--v2]
+##   godot --headless --fixed-fps 120 --path . --script tests/audit/anim.gd -- --part=match --fps=120
 ## A foot is "planted" while its shoe is on the floor; speeds are between two consecutive planted samples.
 ##   signed     mean world speed along the travel direction / body speed (the old planted_foot_ratio)
 ##   abs_ratio  mean horizontal speed / body speed (nothing cancels out)
@@ -88,7 +88,7 @@ func _constant() -> void:
 	await process_frame
 	var dirs := {"W": Vector3(0, 0, -1), "S": Vector3(0, 0, 1), "A": Vector3(-1, 0, 0), "D": Vector3(1, 0, 0),
 		"WD": Vector3(1, 0, -1).normalized(), "SA": Vector3(-1, 0, 1).normalized()}
-	for cfg in [["V1_walk", 3.7, 3.7], ["V1_sprint", 5.9, 5.9], ["V2_run", 5.8, 4.55]]:
+	for cfg in [["slow", 3.7, 3.7], ["fast", 5.9, 5.9], ["run", 5.8, 4.55]]:
 		for k: String in dirs:
 			var view = CharView.new()
 			root.add_child(view)
@@ -124,7 +124,7 @@ func _on_frame() -> void:
 		rec.clamped += 1
 
 ## `steps` is a list of [keys held, seconds]; 0.4 s with nothing held is appended.
-func _locomotion(name: String, steps: Array, sprint := false) -> void:
+func _locomotion(name: String, steps: Array) -> void:
 	game.start_play()
 	await ticks(30)
 	game.m.phase = game.Match.Phase.POINT
@@ -135,12 +135,10 @@ func _locomotion(name: String, steps: Array, sprint := false) -> void:
 	await ticks(60)
 	_new_record()
 	recording = true
-	if sprint:
-		key(KEY_SHIFT, true)
 	for st: Array in steps + [[[], 0.4]]:
 		var keys: Array = st[0]
 		for code: int in down.keys():
-			if code != KEY_SHIFT and not code in keys:
+			if not code in keys:
 				key(code, false)
 		for code: int in keys:
 			if not down.has(code):
@@ -148,7 +146,7 @@ func _locomotion(name: String, steps: Array, sprint := false) -> void:
 		await ticks(int(round(st[1] * 120.0)))
 	recording = false
 	release_all()
-	_report("match", "v2=%s fps=%s case=%s" % [game.v2, arg("fps", "?"), name])
+	_report("match", "fps=%s case=%s" % [arg("fps", "?"), name])
 
 func _match() -> void:
 	sampler.on_frame = _on_frame
@@ -167,8 +165,6 @@ func _match() -> void:
 	}
 	for name: String in cases:
 		await _locomotion(name, cases[name])
-	if not game.v2:                       # in V2 Shift is a lunge, not a sprint
-		await _locomotion("sprint_reversal", [[[KEY_D], 0.3], [[KEY_A], 0.3], [[KEY_D], 0.3], [[KEY_A], 0.3]], true)
 
 func _run() -> void:
 	if arg("part", "constant") == "constant":
