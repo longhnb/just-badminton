@@ -15,6 +15,10 @@ const Fx = preload("res://src/fx.gd")
 const ShuttleView = preload("res://src/shuttle_view.gd")
 const CourtMarkers = preload("res://src/court_markers.gd")
 const Settings = preload("res://src/settings.gd")
+const Telemetry = preload("res://src/v2/telemetry.gd")
+const InputMap2 = preload("res://src/v2/input_map.gd")
+const InputEcho = preload("res://src/v2/input_echo.gd")
+const Outcome = preload("res://src/v2/outcome.gd")
 
 enum State { MENU, PLAY, PAUSE }
 
@@ -46,6 +50,19 @@ var voice_i := 0
 
 var mouse_pos := Vector2(640, 220)
 var sprint_latch := false
+# gameplay_v2 feature flag. Off by default. On: `--v2` on the command line, GAMEPLAY_V2=1 in the environment,
+# or `?v2=1` in the web URL. Off again: `--v1`, unset it, or drop the query. Nothing is persisted.
+var v2 := false
+var aim_ready := false
+var mouse_dirty := false
+# v2 key-light overlay (local observer, bottom left). `H` hides / shows it, `--nokeys` / `?keys=0` start hidden.
+# Practice: `T`, `--practice`, `?practice=1` or PRACTICE=1 show the sim's confirmed result under the keys.
+var show_keys := true
+var practice := false
+var binder: InputMap2
+var echo: Control
+var demo_echo: PackedStringArray = []
+var demo_result := ""
 var last_w := -9.0
 var tab_held := false
 var dust_t := 0.0
@@ -69,8 +86,26 @@ func _ready() -> void:
 	level = prefs.level
 	points = prefs.points
 	venue = prefs.venue
+	v2 = OS.get_environment("GAMEPLAY_V2") == "1"
+	practice = OS.get_environment("PRACTICE") == "1"
+	if OS.has_feature("web"):
+		v2 = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('v2')")) == "1"
+		practice = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('practice')")) == "1"
+		show_keys = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('keys')")) != "0"
 	for a in OS.get_cmdline_user_args():
-		if a == "--demo":
+		if a == "--v2":
+			v2 = true
+		elif a == "--v1":
+			v2 = false
+		elif a == "--practice":
+			practice = true
+		elif a == "--nokeys":
+			show_keys = false
+		elif a.begins_with("--echo="):
+			demo_echo = a.substr(7).split(",")
+		elif a.begins_with("--echo-result="):
+			demo_result = a.substr(14)
+		elif a == "--demo":
 			demo = true
 		elif a == "--fx":
 			demo_fx = true
@@ -92,8 +127,10 @@ func _ready() -> void:
 			level = a.substr(8)
 		elif a.begins_with("--points="):
 			points = int(a.substr(9))
+	Hud.v2 = v2
 	_build_world()
 	add_child(hud)
+	_build_echo()
 	hud.play_pressed.connect(start_play)
 	hud.menu_pressed.connect(show_menu)
 	hud.level_selected.connect(func(l: String): level = l; _save_prefs())
@@ -113,6 +150,56 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	_dump_log()
+
+## gameplay_v2 telemetry: one CSV row per resolved press, local file only (nothing is sent anywhere).
+func _dump_log() -> void:
+	if v2 and m != null and not m.log_rows.is_empty() and not demo:
+		Telemetry.write("user://gameplay_v2_log.csv", m.log_rows)
+
+func _build_echo() -> void:
+	if not v2:
+		return
+	echo = InputEcho.new()
+	echo.listen_directly = false
+	echo.show_modifier = true
+	echo.show_result = practice
+	hud.add_child(echo)
+	echo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	echo.set_active(false)
+
+## Lights are on only while the match is being played (not in menu / pause / end screen).
+func _sync_echo() -> void:
+	if echo == null:
+		return
+	var want := show_keys and state == State.PLAY and (not demo or not demo_echo.is_empty())
+	if want == echo.is_enabled():
+		return
+	echo.set_active(want)
+	hud.set_keys_visible(want)
+	if want:
+		for l: Array in binder.resync():
+			echo.observe(l[0], l[1], l[2])
+		for k in demo_echo:
+			echo.observe(k, true)
+		if demo_result != "":
+			echo.now_ms = 1                 # capture harness only: freeze the overlay clock so the text stays on screen
+			echo.show_result = true
+			echo.show_outcome(demo_result)
+
+func _on_v2_outcome(player: int, code: String, info: Dictionary) -> void:
+	if echo == null or not practice or player != 0 or not m.is_human[0]:
+		return
+	var label := ""
+	match code:
+		"hit":
+			label = Outcome.hit_label(info)
+		"miss":
+			label = Outcome.miss_label(info.get("reason", ""))
+		"no_press":
+			label = "Không bấm"
+	if label != "":
+		echo.show_outcome(label)
 
 func _save_prefs() -> void:
 	if not demo:
@@ -172,10 +259,16 @@ func set_venue(v: String) -> void:
 	hud.select_venue(v)
 
 func new_match() -> void:
-	m = Match.new(points, 0)
+	m = Match.new(points, 0, v2)
+	aim_ready = false
 	ai = AI.new(1, level, randi() % 1000)
 	demo_ai = AI.new(0, "hard", 11)
 	cmd = Command.new()
+	binder = InputMap2.new(cmd)
+	m.is_human = [not demo, false]
+	m.v2_outcome.connect(_on_v2_outcome)
+	if echo != null:
+		echo.clear_state()
 	m.hit.connect(_on_hit)
 	m.scored.connect(_on_scored)
 	m.tossed.connect(func(_i): play("toss", 1.0, -6.0))
@@ -204,6 +297,11 @@ func start_play() -> void:
 func _pause() -> void:
 	state = State.PAUSE
 	hud.set_mode(Hud.Mode.PAUSE)
+	if v2:
+		# a command still waiting for its contact must not wake up after the pause
+		cmd.clear_pulses()
+		m.v2_cancel_pending(0, "pause")
+		_dump_log()
 
 # ------------------------------------------------------------------ audio + events
 func play(name: String, pitch := 1.0, vol := 0.0) -> void:
@@ -265,6 +363,7 @@ func _on_landed(at: Vector3, _inside: bool) -> void:
 func _on_finished(w: int) -> void:
 	state = State.PAUSE
 	_end_slowmo()
+	_dump_log()
 	hud.show_end(w, m)
 	hud.chat("cpu", "gg" if w == 0 else "gg ez", Color("ff8fd6"))
 
@@ -308,6 +407,7 @@ func _update_slowmo(real_dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		mouse_pos = e.position
+		mouse_dirty = true
 	if state == State.MENU:
 		return
 	if e is InputEventKey and e.keycode == KEY_TAB and not e.echo:
@@ -316,15 +416,23 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_P or e.keycode == KEY_ESCAPE:
 			if state == State.PLAY:
-				state = State.PAUSE
-				hud.set_mode(Hud.Mode.PAUSE)
+				_pause()
 			elif state == State.PAUSE and hud.mode == Hud.Mode.PAUSE:
 				state = State.PLAY
 				hud.set_mode(Hud.Mode.PLAY)
 		if e.keycode == KEY_R:
 			start_play()
 			return
+		if v2 and e.keycode == KEY_H:
+			show_keys = not show_keys
+		if v2 and e.keycode == KEY_T and echo != null:
+			practice = not practice
+			echo.show_result = practice
+			hud.call_out("PRACTICE ON" if practice else "PRACTICE OFF", Color("1fae7a"), 1.0)
 	if state != State.PLAY:
+		return
+	if v2:
+		_input_v2(e)
 		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
@@ -351,8 +459,19 @@ func _input(e: InputEvent) -> void:
 			else:
 				sprint_latch = false
 
+## gameplay_v2: every action is ONE pulse on the press edge. Releases and key repeat do nothing.
+## The Command and the key lights come from the same adapter call, so they cannot disagree.
+func _input_v2(e: InputEvent) -> void:
+	var lights := binder.feed(e)
+	if echo != null:
+		for l: Array in lights:
+			echo.observe(l[0], l[1], l[2])
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		cmd.clear_pulses()
+		if binder != null:
+			binder.q_held = false
 		cmd.swing_down = false
 		cmd.jump_down = false
 		sprint_latch = false
@@ -425,7 +544,11 @@ func _physics_process(_dt: float) -> void:
 		c0 = demo_ai.think(m)
 	else:
 		_poll_keys()
-		cmd.aim = aim_from_mouse()
+		if not v2 or mouse_dirty or not aim_ready:
+			# v2: the aim only follows the POINTER; a moving camera never drags the target with it
+			cmd.aim = aim_from_mouse()
+			mouse_dirty = false
+			aim_ready = true
 	var c1: Command = ai.think(m)
 	var before: bool = m.ath[0].grounded
 	m.tick(c0, c1)
@@ -448,6 +571,8 @@ func _physics_process(_dt: float) -> void:
 
 func _process(dt: float) -> void:
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)
+	m.frame_ms = real_dt * 1000.0
+	_sync_echo()
 	_update_slowmo(real_dt)
 	for i in 2:
 		chars[i].update(m.ath[i], m.shuttle, dt)

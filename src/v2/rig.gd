@@ -1,0 +1,52 @@
+extends RefCounted
+## gameplay_v2: the ONE place where the reference model (regulation-court metres, human shoulders)
+## is converted to this game (court scaled horizontally by Court.K, chibi characters).
+## Change a number here, never inside steps/stroke/window.
+const Court = preload("res://src/court.gd")
+const Flight = preload("res://src/flight.gd")
+
+const K := Court.K
+const H := Flight.DT
+
+# --- body (local metres). Shoulder height is the existing chibi's, so the approved art is untouched.
+const SHOULDER_Y := 0.95        # == Athlete.SHOULDER_Y (asserted in tests/v2/sim.gd; no preload: cycle)
+const NATURAL_REACH := 1.12      # shoulder -> racket centre without leaning (reference model value)
+const REACH_MAX := 1.18          # after the lean below (reference model value; v1 reached 1.5 from the shoulder)
+const REACH_MIN := 0.145
+const LEAN := 0.125
+const LEAN_LUNGE := 0.21
+
+# --- court
+const NET_ZONE := 1.65 * K       # "near the net": contact within this of the tape
+const SERVE_MAX_Y := 1.15
+
+# --- timing (ticks at 120 Hz)
+const WINDOW := 24               # 200 ms
+const WINDOW_ASSIST := 39        # 325 ms after an attack
+const LOCK := 4                  # ~33 ms
+const TOL_EASY := 0.115
+const TOL_NORMAL := 0.075
+
+# --- locomotion (m/s, m/s^2)
+const RUN_FWD := 5.8
+const RUN_BACK := 4.55
+const ACCEL := 42.0
+const BRAKE := 59.0
+const AIR_ACCEL := 7.0
+const JUMP_V := 4.55
+const GRAV := 15.0
+
+## Aim helpers: the cursor's floor point (world) -> (x, depth) in [-1, 1], hitter-local.
+static func aim_vec(world_aim: Vector3, side: float) -> Vector2:
+	var lx := world_aim.x * side
+	var lz := world_aim.z * side
+	return Vector2(clampf(lx / Court.HALF_W, -1.0, 1.0), clampf((-lz - 3.35 * K) / (3.35 * K), -1.0, 1.0))
+
+static func to_local(p: Vector3, side: float) -> Vector3:
+	return Vector3(p.x * side, p.y, p.z * side)
+
+## world kind names the rest of the game (sfx, HUD, labels) already knows
+const GAME_KIND := {"high_serve": "serve_long", "short_serve": "serve_short", "flick": "serve_long",
+	"half": "half_smash", "jump_smash": "smash"}
+static func game_kind(k: String) -> String:
+	return GAME_KIND.get(k, k)

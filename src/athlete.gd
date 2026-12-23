@@ -2,6 +2,7 @@ extends RefCounted
 ## Character simulation: movement, stamina, charged jump (+BAM jump), charged swing, dive.
 const Flight = preload("res://src/flight.gd")
 const DT := Flight.DT
+const V2Steps = preload("res://src/v2/steps.gd")
 
 const WALK := 3.7
 const SPRINT := 5.9
@@ -55,6 +56,7 @@ var cmd_key := Vector2.ZERO
 var face := 0.0
 var stride := 0.0
 var split := 0.0              # opponent-just-hit "split step"
+var steps := V2Steps.new()    # gameplay_v2 locomotion state (hitter-local); unused when the flag is off
 
 func _init(s: float = 1.0) -> void:
 	side = s
@@ -220,3 +222,35 @@ func step(cmd: Object, bounds: Rect2) -> void:
 			vel.y = 0.0
 	pos.x = clampf(pos.x, bounds.position.x, bounds.end.x)
 	pos.z = clampf(pos.z * side, bounds.position.y, bounds.end.y) * side
+
+## gameplay_v2: locomotion is `V2Steps` (hitter-local); this keeps the fields the view reads in sync.
+## No charge, no stamina, no dive: a lunge is a short burst and a jump is a fixed hop.
+func step_v2(cmd: Object, bounds: Rect2) -> void:
+	aim = cmd.aim
+	cmd_key = cmd.key
+	var s := side
+	steps.feet = Vector3(pos.x * s, pos.y, pos.z * s)
+	steps.velocity = Vector3(vel.x * s, vel.y, vel.z * s)
+	var xa := bounds.position.x * s
+	var xb := bounds.end.x * s
+	steps.lo = Vector2(minf(xa, xb), bounds.position.y)
+	steps.hi = Vector2(maxf(xa, xb), bounds.end.y)
+	var was_air := not grounded
+	steps.tick(Vector2(cmd.move.x * s, cmd.move.y * s).limit_length(1.0), cmd.jump_press, cmd.lunge)
+	pos = Vector3(steps.feet.x * s, steps.feet.y, steps.feet.z * s)
+	vel = Vector3(steps.velocity.x * s, steps.velocity.y, steps.velocity.z * s)
+	grounded = pos.y <= 0.0
+	land_squash = maxf(0.0, land_squash - DT * 5.0)
+	if grounded and was_air:
+		land_squash = 0.6
+	if grounded and Vector2(vel.x, vel.z).length() > 0.5:
+		stride += Vector2(vel.x, vel.z).length() * DT * 2.4
+	split = steps.split * DT
+	recover = steps.settle * DT
+	if swing_charging:
+		swing_charge = minf(1.0, swing_charge + DT / 0.18)
+	if swinging:
+		swing_t += DT
+		if swing_t >= SWING_TOTAL:
+			swinging = false
+			swing_hit = false

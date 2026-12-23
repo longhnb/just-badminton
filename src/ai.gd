@@ -55,6 +55,8 @@ func _toward(a: Athlete, p: Vector3, hurry: float) -> void:
 	cmd.sprint = cfg.sprint and d.length() > hurry
 
 func think(m: Match) -> Command:
+	if m.gameplay_v2:
+		return _think_v2(m)
 	cmd.clear_pulses()
 	cmd.move = Vector2.ZERO
 	cmd.sprint = false
@@ -352,3 +354,101 @@ func _intent(m: Match, a: Athlete, kind: String) -> Dictionary:
 		if Shots.select(ctx) == kind:
 			return cd
 	return {"c": 0.3, "key": Vector2.ZERO}
+
+# ------------------------------------------------------------------ gameplay_v2
+# Same planner (_plan / _choose_shot pick the contact, the stroke and the target); only the OUTPUT differs:
+# one intent pulse per flight (left / right / E on the human's keyboard), plus move, jump, lunge and aim.
+const INTENT := {
+	"clear": "safe", "lift": "safe", "serve_long": "safe",
+	"drop": "soft", "net": "soft", "block": "soft", "serve_short": "soft",
+	"smash": "attack", "slice": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
+}
+var _pressed_flight := -1
+var _lead_flight := -1
+var _jump_flight := -1
+var _press_lead := 0.2
+var _serve_intent := "safe"
+
+func _think_v2(m: Match) -> Command:
+	cmd.clear_pulses()
+	cmd.move = Vector2.ZERO
+	cmd.sprint = false
+	cmd.key = Vector2.ZERO
+	cmd.hit_mod = false
+	var a: Athlete = m.ath[i]
+	var o: Athlete = m.ath[1 - i]
+	if m.phase != last_phase:
+		if m.phase != Match.Phase.TOSS:
+			stage = 0
+			wait = rng.randf_range(0.5, 1.0)
+		planned = false
+		hold_t = 0.0
+		last_phase = m.phase
+	cmd.aim = aim_goal
+	match m.phase:
+		Match.Phase.SERVE, Match.Phase.TOSS:
+			if m.server == i:
+				_serve_v2(m, a)
+		Match.Phase.RALLY:
+			_rally_v2(m, a, o)
+	return cmd
+
+func _serve_v2(m: Match, a: Athlete) -> void:
+	var side := a.side
+	cmd.aim = aim_goal
+	if m.phase == Match.Phase.SERVE:
+		wait -= DT
+		if wait <= 0.0 and m.timer <= 0.0:
+			var short := rng.randf() < 0.55
+			_serve_intent = "soft" if short else "safe"
+			aim_goal = Vector3(m.serve_target_sign * rng.randf_range(0.8, 2.0), 0.0, -side * (Court.SHORT + 0.3 if short else Court.HALF_L - 0.4))
+			cmd.aim = aim_goal
+			cmd.hit = _serve_intent     # first press: toss
+			stage = 1
+			wait = 0.28
+	elif stage == 1:
+		wait -= DT
+		if wait <= 0.0:
+			cmd.hit = _serve_intent     # second press: strike as it falls
+			stage = 2
+
+func _rally_v2(m: Match, a: Athlete, o: Athlete) -> void:
+	var side := a.side
+	cmd.aim = aim_goal
+	var hp := home(side, o.pos)
+	if m.last_hitter == i or m.since_hit < cfg.reaction:
+		planned = false
+		dived = false
+		replan = 0.0
+		_toward(a, hp, 2.5)
+		return
+	replan -= DT
+	var committed_jump := _jump_flight == m.flight_id and not a.grounded
+	if replan <= 0.0 and not committed_jump:     # once airborne the plan is frozen: replanning would drop the smash
+		replan = 0.07
+		_plan(m, a, o)
+	if not planned:
+		_toward(a, hp, 3.0)
+		return
+	plan_t -= DT
+	# stand so the shuttle arrives ~0.42 m in front of the body and just inside the racket hand
+	var stand := Vector3(plan_p.x - 0.1 * side, 0.0, plan_p.z + 0.42 * side)
+	var dist := Vector2(stand.x - a.pos.x, stand.z - a.pos.z).length()
+	_toward(a, stand, 99.0)
+	if dist < 0.08:
+		cmd.move = Vector2.ZERO
+	# one lunge when it is too far to run to in time
+	if not dived and a.grounded and plan_t < 0.3 and dist > 1.0 and rng.randf() < cfg.dive * 0.1:
+		cmd.lunge = true
+		dived = true
+	if m.flight_id != _lead_flight:
+		_lead_flight = m.flight_id
+		_press_lead = clampf(0.15 + rng.randf_range(-1.0, 1.0) * float(cfg.err) * 0.045, 0.02, 0.3)
+	if m.flight_id != _pressed_flight:
+		if mode == "jump" and a.grounded and plan_t < 0.34 and plan_t > 0.1 and a.steps.jump_request == 0:
+			cmd.jump_press = true
+			_jump_flight = m.flight_id
+		# the window is 0.2 s wide: press a little ahead of the contact, noisier on easy
+		if plan_t < _press_lead:
+			cmd.hit = INTENT.get(plan_kind, "safe")
+			_pressed_flight = m.flight_id

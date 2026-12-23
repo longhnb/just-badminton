@@ -46,10 +46,21 @@ Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 
 
 Vòng quanh cầu khi cầu trong tầm vợt: **trắng** = chạm được, **xanh lơ nhấp nháy** = điểm ngọt.
 
+## Điều khiển thử nghiệm `gameplay_v2`
+
+Mặc định **tắt** (game chơi như cũ). Bật bằng `--v2` (`godot --path . -- --v2`), biến môi trường `GAMEPLAY_V2=1`, hoặc `?v2=1` trên URL bản web. Tắt lại bằng `--v1`/bỏ biến/bỏ query. Mỗi hành động là **một lần bấm**: chuột trái = phông/nâng, chuột phải = bỏ nhỏ/chặn, `E` = tấn công, `Q` giữ khi bấm = cắt/nửa lực, `Space` = nhảy, `Shift` + hướng = rướn. Trong v2 có cụm phím sáng ở góc trái dưới (`H` ẩn/hiện) và nhãn kết quả chế độ tập (`T`). Chi tiết, số đo và phần chưa kiểm chứng: [docs/GAMEPLAY-V2.md](docs/GAMEPLAY-V2.md); phím sáng, nhật ký CSV, bảng audit: [docs/v2/AUDIT-V2.1.md](docs/v2/AUDIT-V2.1.md).
+
 ## Kiểm thử
 
 ```sh
 godot --headless --path . --script tests/verify.gd     # ~100 kiểm tra (gồm 3072 cú đánh thử mọi chuột/lực/phím), exit code 1 nếu lỗi
+godot --headless --path . --script tests/v2/accept.gd  # gameplay_v2: rướn cứu 3 m, đỡ đập 61 thời điểm, lưới 810 cú
+godot --headless --path . --script tests/v2/sim.gd     # gameplay_v2 qua Match thật: một lần bấm một cú, giao cầu, tính xác định, AI
+godot --headless --path . --script tests/v2/paths.gd   # gameplay_v2 từng nhánh qua adapter thật, log CSV, đồng bộ vợt
+godot --headless --path . --script tests/v2/input.gd   # cụm phím sáng + adapter + Q
+godot --headless --path . --script tests/v2/flow.gd -- --v2   # cảnh game thật: phím, tạm dừng, focus
+godot --headless --path . --script tests/v2/cases.gd   # 24 ca của review chạy trên mã game
+godot --headless --path . --script tests/v2/compare.gd -- --out=docs/v2/compare-smash-defence.csv   # trước/sau trên cùng một cầu đập
 ```
 
 Chụp hình có điều khiển (ổn định, không phụ thuộc cửa sổ):
