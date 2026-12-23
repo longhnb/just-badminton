@@ -1,5 +1,5 @@
 extends CanvasLayer
-## All 2D UI: scoreboard, call-outs, score pop-ups, control legend, chat feed, Tab stats board,
+## All 2D UI: scoreboard, call-outs, score pop-ups, chat feed, Tab stats board,
 ## off-screen shuttle indicator, slow-mo spotlight vignette, menu, pause and end screens.
 ## It owns no game state: Game feeds it a Match each frame and listens to its signals.
 const Match = preload("res://src/match_sim.gd")
@@ -55,8 +55,7 @@ var _pop_b: Label
 var _pop_dash: Label
 var _rally: Label
 var _hint: Label
-var _pause: Label
-var _legend := Control.new()
+var _pause := Control.new()
 var _chat_box := Control.new()
 var _chat: Array = []
 var _tab := Control.new()
@@ -80,7 +79,6 @@ func _ready() -> void:
 	layer = 10
 	_build_scoreboard()
 	_build_calls()
-	_build_legend()
 	_build_chat()
 	_build_tab()
 	_build_indicator()
@@ -117,7 +115,14 @@ func _build_scoreboard() -> void:
 	_rally = K.pill(self, "", Rect2(1090, 14, 170, 40), 18, Color("1d7a63e6"))
 	_rally.visible = false
 	_hint = K.label(self, "", Rect2(240, 672, 800, 30), 17, Color.WHITE, K.INK, 6, 700)
-	_pause = K.pill(self, "PAUSED", Rect2(490, 300, 300, 80), 34, Color("14233ae6"))
+	_build_pause()
+
+## Not full screen: only the two buttons take clicks.
+func _build_pause() -> void:
+	add_child(_pause)
+	K.pill(_pause, "PAUSED", Rect2(490, 300, 300, 80), 34, Color("14233ae6"))
+	_pause.add_child(K.button("PLAY AGAIN", Rect2(500, 400, 280, 64), func(): play_pressed.emit(), 28))
+	_pause.add_child(K.button("MENU", Rect2(560, 480, 160, 44), func(): menu_pressed.emit(), 18))
 	_pause.visible = false
 
 func _build_calls() -> void:
@@ -136,17 +141,6 @@ func _build_calls() -> void:
 		l.pivot_offset = l.size * 0.5
 	_pop_dash = K.label(self, "-", Rect2(590, 84, 100, 76), 50, Color.WHITE, K.INK, 10, 900)
 	_set_pop_visible(false)
-
-func _build_legend() -> void:
-	add_child(_legend)
-	var rows := [["deep", "LMB", 44], ["short", "RMB", 44], ["attack", "E", 30], ["jump", "space", 56], ["lunge", "shift", 50], ["move", "WASD", 52], ["pause", "P", 30]]
-	var y := 440
-	for r in rows:
-		var w: int = r[2]
-		K.keycap(_legend, r[1], Vector2(1262 - w, y), w)
-		var lb := K.label(_legend, r[0], Rect2(1262 - w - 108, y, 100, 26), 15, Color.WHITE, K.INK, 5, 700)
-		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		y += 32
 
 func _build_chat() -> void:
 	_chat_box.position = Vector2(18, 470)
@@ -227,7 +221,7 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R R  restart"
+	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
 	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
@@ -254,7 +248,7 @@ func select_venue(venue: String) -> void:
 func set_mode(new_mode: int) -> void:
 	mode = new_mode
 	var playing := mode == Mode.PLAY or mode == Mode.PAUSE or mode == Mode.END
-	for n in [_panel, _score, _sub, _you, _cpu, _srv, _legend, _hint, _chat_box]:
+	for n in [_panel, _score, _sub, _you, _cpu, _srv, _hint, _chat_box]:
 		n.visible = playing
 	_menu.visible = mode == Mode.MENU
 	_end.visible = mode == Mode.END
@@ -285,11 +279,6 @@ func call_out(text: String, col: Color, secs := 1.6) -> void:
 	_call_tw.tween_interval(maxf(secs - 0.45, 0.1))
 	_call_tw.tween_property(_call, "modulate:a", 0.0, 0.3)
 	_call_tw.tween_callback(func(): _call.visible = false)
-
-func clear_call() -> void:
-	if _call_tw:
-		_call_tw.kill()
-	_call.visible = false
 
 func show_points(a: int, b: int, scorer: int) -> void:
 	_pop_a.text = str(a)

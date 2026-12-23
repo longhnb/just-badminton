@@ -58,11 +58,6 @@ static func pill(parent: Node, text: String, rect: Rect2, size: int, bg: Color, 
 	l.add_theme_stylebox_override("normal", rbox(bg, int(rect.size.y * 0.5), border, border_w))
 	return l
 
-static func keycap(parent: Node, text: String, pos: Vector2, w: float) -> Label:
-	var l := label(parent, text, Rect2(pos, Vector2(w, 26)), 12, Color("2a2d3a"), Color.WHITE, 0, 800)
-	l.add_theme_stylebox_override("normal", rbox(Color("fffffff0"), 7, Color("dfe3ee"), 2))
-	return l
-
 static func button(text: String, rect: Rect2, cb: Callable, size := 20) -> Button:
 	var b := Button.new()
 	b.text = text

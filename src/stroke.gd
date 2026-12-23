@@ -19,13 +19,19 @@ static func pose(m: Steps, p: Vector3, hand: int, prepared: bool) -> Dictionary:
 		style = "ATH"
 	var dip := clampf((1.02 - rel.y) * 0.54, 0, 0.46) if low else 0.0
 	var shoulder := m.feet + Vector3(hand * (0.17 if style == "FH" else -0.07), R.SHOULDER_Y - dip, 0)
+	var diving := m.phase == "dive"
+	if diving:       # the body is flat and stretched out: low and far along the dive
+		shoulder = m.feet + Vector3(m.axis.x * R.DIVE_STRETCH, R.DIVE_SHOULDER_Y, m.axis.y * R.DIVE_STRETCH)
 	var offset := p - shoulder
 	var reach := offset.length()
-	var lean := offset.normalized() * minf(maxf(reach - R.NATURAL_REACH, 0), R.LEAN_LUNGE if m.phase == "lunge" else R.LEAN)
+	var lean := offset.normalized() * minf(maxf(reach - R.NATURAL_REACH, 0), R.LEAN)
 	shoulder += lean
 	var radius := shoulder.distance_to(p)
 	var error := ""
-	if p.z < 0.045 or forward < (-0.32 if high else -0.14):
+	var passed := Vector2(rel.x, rel.z).dot(m.axis) < -0.32 if diving else forward < (-0.32 if high else -0.14)
+	if m.phase == "down":
+		error = "down"
+	elif p.z < 0.045 or passed:
 		error = "behind"
 	elif rel.y < 0.065 or radius > R.REACH_MAX or radius < R.REACH_MIN:
 		error = "reach"

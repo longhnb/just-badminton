@@ -1,7 +1,7 @@
 extends SceneTree
 ## Feet must not slide: feeds the real CharView a constant-velocity Athlete and measures the foot on the floor.
 ##   godot --headless --path . --script tests/gait.gd
-## Then it starts, stops, reverses, circles, lunges and turns on the spot. A shoe touching the floor must not
+## Then it starts, stops, reverses, circles, bursts and turns on the spot. A shoe touching the floor must not
 ## move or swivel at all, a lifted one must not jump, and the feet must still spend time on the floor.
 ## planted_foot_ratio = planted-foot world speed along travel / body speed (0 = the foot stays put,
 ## 1 = dragged with the body). mean_slip = same, but the length of the velocity, so errors cannot cancel out.
@@ -42,7 +42,7 @@ func _run() -> void:
 			for cfg in [["slow", 3.7, 46.0], ["fast", 5.9, 46.0], ["run", 5.8, 46.0], ["instant", 5.8, 1e9]]:
 				for k in ["W", "D", "WD"]:
 					_judge(await _drive("reversal", side, dirs[k], cfg[1], cfg[2], fps), "%-9s side=%+.0f key=%-2s fps=%3.0f reversal" % [cfg[0], side, k, fps], fps)
-			for scene in ["circle", "lunge", "aim"]:
+			for scene in ["circle", "burst", "aim"]:
 				_judge(await _drive(scene, side, dirs["D"], 5.8, 46.0, fps), "%-9s side=%+.0f fps=%3.0f" % [scene, side, fps], fps)
 	print("gait checks=%d failed=%d" % [checks, failed])
 	quit(1 if failed > 0 else 0)
@@ -65,7 +65,7 @@ func _view() -> Node3D:
 
 ## Athlete moves on 120 Hz ticks, the view draws at `fps`; after 1 s of warm-up the scene plays and ends with
 ## 0.8 s standing. Scenes: "reversal" flips the wished direction after uneven intervals (every part of the step
-## cycle gets hit), "circle" goes round eight directions, "lunge" uses the lunge burst speed both ways, "aim" stands
+## cycle gets hit), "circle" goes round eight directions, "burst" darts 1 m each way on the floor, "aim" stands
 ## still while the swing aim swings the body from side to side.
 func _drive(scene: String, side: float, dir: Vector3, speed: float, accel: float, fps: float) -> Dictionary:
 	var view := _view()
@@ -101,11 +101,11 @@ func _drive(scene: String, side: float, dir: Vector3, speed: float, accel: float
 						wish = dir * speed * sign_
 					"circle":
 						wish = dir.rotated(Vector3.UP, floorf(t / 0.2) * PI / 4.0) * speed
-					"lunge":
+					"burst":
 						var beat := fposmod(t, 0.6)
 						var way := 1.0 if int(t / 0.6) % 2 == 0 else -1.0
 						wish = dir * way * (3.6 + 5.4 * (1.0 - beat / 0.16)) if beat < 0.16 else Vector3.ZERO
-			if scene == "lunge":
+			if scene == "burst":
 				a.vel = wish if wish != Vector3.ZERO else a.vel.move_toward(wish, accel * TICK)
 			else:
 				a.vel = a.vel.move_toward(wish, accel * TICK)

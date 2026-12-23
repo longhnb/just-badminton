@@ -27,7 +27,6 @@ const SLOWMO_SCALE := 0.32
 const SLOWMO_SECONDS := 1.05
 const PRESS_LOG := "user://press_log.csv"
 const HEADLESS_PRESS_LOG := "user://press_log_headless.csv"      # tests and CI: nobody is playing
-const R_CONFIRM_MS := 2000      # mid-match a restart takes R twice within this time
 const QUIPS_WIN := ["nice one", "ugh", "wow ok", "good shot"]
 const QUIPS_LOSE := ["gg ez", "too easy", "nice try", "lol"]
 
@@ -41,7 +40,6 @@ var seen_match: Match          # watchdog: the Match / score every logged path l
 var seen_score: Array = [0, 0]
 var seen_phase := ""
 var hud_was_wrong := false
-var r_armed_ms := 0             # time of the first R of a restart, 0 = none
 var ai: AI
 var demo_ai: AI
 var cmd := Command.new()
@@ -273,7 +271,6 @@ func new_match(reason := "direct", next_state := -1) -> void:
 	m = Match.new(points, 0)
 	match_seq += 1
 	m.match_id = match_seq
-	r_armed_ms = 0
 	_watch_sync()
 	reset_log.write(reason, _log_info(before, next_state))
 	aim_ready = false
@@ -474,9 +471,6 @@ func _input(e: InputEvent) -> void:
 			elif state == State.PAUSE and hud.mode == Hud.Mode.PAUSE:
 				state = State.PLAY
 				hud.set_mode(Hud.Mode.PLAY)
-		if e.keycode == KEY_R:
-			_press_restart()
-			return
 		if e.keycode == KEY_H:
 			show_keys = not show_keys
 		if e.keycode == KEY_T and echo != null:
@@ -491,19 +485,6 @@ func _input(e: InputEvent) -> void:
 	if echo != null:
 		for l: Array in lights:
 			echo.observe(l[0], l[1], l[2])
-
-## One stray R must not throw a running match away; once it is over there is nothing left to lose.
-func _press_restart() -> void:
-	var now := Time.get_ticks_msec()
-	var confirmed := r_armed_ms > 0 and now - r_armed_ms <= R_CONFIRM_MS
-	if confirmed or m.phase == Match.Phase.OVER:
-		if confirmed:
-			hud.clear_call()
-		start_play("key_R")
-		return
-	r_armed_ms = now
-	hud.call_out("R AGAIN TO RESTART", Color("ffd23f"), R_CONFIRM_MS / 1000.0)
-	reset_log.write("key_R_unconfirmed", _log_info(_snapshot()))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:

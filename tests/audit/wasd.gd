@@ -1,5 +1,5 @@
 extends "res://tests/audit/common.gd"
-## WASD only never lunges: counted per physics tick, with the match phases counted separately.
+## WASD only never dives: counted per physics tick, with the match phases counted separately.
 ##   godot --headless --fixed-fps 60 --path . --script tests/audit/wasd.gd 
 ## Suites: serve_wait   the player holds the serve, nobody hits (no rally can start)
 ##         cpu_serves   the serve is handed to the CPU whenever the player has it (forced_serves, NOT rallies)
@@ -33,7 +33,7 @@ func _sample() -> void:
 	prev_phase = m.phase
 	for i in 2:
 		var a = m.ath[i]
-		var active: bool = a.steps.burst > 0
+		var active: bool = a.steps.dive > 0
 		if active and not prev_active[i]:
 			c["player_activations" if i == 0 else "cpu_activations"] += 1
 		prev_active[i] = active

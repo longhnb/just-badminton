@@ -8,7 +8,7 @@ const KIND := {
 }
 ## sim reason -> text. Only what the log can prove; "expired" never claims the press was late.
 const MISS := {
-	"behind": "Cầu sau người", "reach": "Ngoài tầm", "angle": "Không đủ góc",
+	"behind": "Cầu sau người", "reach": "Ngoài tầm", "down": "Đang nằm sàn", "angle": "Không đủ góc",
 	"speed_or_tape": "Không qua được lưới", "geometry": "Không đủ góc",
 	"trajectory_changed": "Cầu đổi đường", "skipped_tick": "Lỡ nhịp chạm",
 	"early_or_out_of_reach": "Hết thời gian chờ", "flight_ended": "Cầu rơi trước khi chạm",

@@ -46,7 +46,7 @@ func strike_point() -> Vector3:
 func reach_radius() -> float:
 	return REACH
 
-## A lunge is a short burst and a jump is a fixed hop.
+## A dive is a fixed flight and a jump is a fixed hop.
 func step(cmd: Object, bounds: Rect2) -> void:
 	aim = cmd.aim
 	var s := side
@@ -57,7 +57,7 @@ func step(cmd: Object, bounds: Rect2) -> void:
 	steps.lo = Vector2(minf(xa, xb), bounds.position.y)
 	steps.hi = Vector2(maxf(xa, xb), bounds.end.y)
 	var was_air := not grounded
-	steps.tick(Vector2(cmd.move.x * s, cmd.move.y * s).limit_length(1.0), cmd.jump_press, cmd.lunge)
+	steps.tick(Vector2(cmd.move.x * s, cmd.move.y * s).limit_length(1.0), cmd.jump_press, cmd.dive)
 	pos = Vector3(steps.feet.x * s, steps.feet.y, steps.feet.z * s)
 	vel = Vector3(steps.velocity.x * s, steps.velocity.y, steps.velocity.z * s)
 	grounded = pos.y <= 0.0

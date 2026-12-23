@@ -153,7 +153,7 @@ func run() -> void:
 	cmd.clear_pulses()
 	b.feed(key(KEY_SPACE, true))
 	b.feed(key(KEY_SHIFT, true))
-	check(cmd.jump_press and cmd.lunge, "Space and Shift are one-shot pulses")
+	check(cmd.jump_press and cmd.dive, "Space and Shift are one-shot pulses")
 	# --- overlay on / off must not change the match: same recorded input, same contacts, same velocities, same score
 	var outs := []
 	for with_overlay in [false, true]:

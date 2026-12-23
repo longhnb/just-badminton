@@ -175,6 +175,8 @@ func tick(c0: Object, c1: Object) -> void:
 			_log_press(server, sc, "rejected", "serve_not_ready")
 		sc.hit = ""
 	sim_tick += 1
+	if phase == Phase.SERVE or phase == Phase.TOSS:
+		cmds[server].dive = false      # no diving with the shuttle in hand
 	for i in 2:
 		ath[i].step(cmds[i], bounds_for(i))
 	timer -= DT
@@ -349,7 +351,7 @@ func _end_flight(reason: String, scorer: int) -> void:
 ## Drop a pending command without a stroke (pause, focus loss): a queued shot or a queued serve, and the
 ## wind-up that went with it. Logged, never silent.
 func cancel_pending(i: int, reason: String) -> void:
-	ath[i].steps.lunge_wait = 0       # buffered Space / Shift must not fire after the pause either
+	ath[i].steps.dive_wait = 0       # buffered Space / Shift must not fire after the pause either
 	ath[i].steps.jump_request = 0
 	var had: bool = wins[i].cancel()
 	if i == server and serve_cmd != "":

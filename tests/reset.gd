@@ -105,35 +105,38 @@ func _run() -> void:
 	check("gameplay keys keep the match", game.m == m and game.m.score[0] >= 3 and game.m.score[1] >= 2, str(game.m.score))
 	check("gameplay keys log no reset", entries().size() == before, str(entries().slice(before)))
 
-	# 2. R R while Shift+Q+E are held: resets (documented key) and says so
-	await start_match(3, 2)
+	# 2. PLAY AGAIN while Shift+Q+E are held: resets and says so
+	game.points = 11
+	await start_match(10, 0)
 	key(KEY_F, true); key(KEY_F, false)
 	await wait_ms(5200)
 	for k in [KEY_SHIFT, KEY_Q, KEY_E]:
 		key(k, true)
 	await ticks(4)
-	await tap_r()                 # first press only arms
+	game.m.award(0, "IN")
+	await ticks(4)
 	before = entries().size()
 	var old_id: int = game.m.match_id
 	var old_instance := str(game.m.get_instance_id())
 	var old_phase: String = game.Match.Phase.keys()[game.m.phase]
-	key(KEY_R, true)
+	await click(Vector2(640, 482))
 	await ticks(2)
-	for k in [KEY_R, KEY_SHIFT, KEY_Q, KEY_E]:
+	for k in [KEY_SHIFT, KEY_Q, KEY_E]:
 		key(k, false)
 	var got := entries().slice(before)
-	check("R logs exactly one reset", got.size() == 1, str(got.size()))
+	check("PLAY AGAIN logs exactly one reset", got.size() == 1, str(got.size()))
 	if got.size() == 1:
 		var r: Dictionary = got[0]
 		for f in FIELDS:
 			check("field " + f, r.has(f))
-		check("reason", r.get("reset_reason") == "key_R", str(r.get("reset_reason")))
-		check("previous score", r.get("previous_score") == [3.0, 2.0], str(r.get("previous_score")))
+		check("reason", r.get("reset_reason") == "play_button", str(r.get("reset_reason")))
+		check("previous score", r.get("previous_score") == [11.0, 0.0], str(r.get("previous_score")))
 		check("new score", r.get("new_score") == [0.0, 0.0], str(r.get("new_score")))
-		check("states", str(r.get("previous_match_state")).begins_with("PLAY") and str(r.get("new_match_state")).begins_with("PLAY"))
-		check("event is R", str(r.get("input_event")).contains("R") and r.get("echo") == false, str(r.get("input_event")))
+		check("states", str(r.get("previous_match_state")).begins_with("PAUSE") and str(r.get("new_match_state")).begins_with("PLAY"))
+		var ie: Dictionary = r.get("input_event") if r.get("input_event") is Dictionary else {}
+		check("event is the click", ie.get("kind") == "mouse" and int(ie.get("button", 0)) == MOUSE_BUTTON_LEFT and r.get("echo") == false, str(ie))
 		var p: Array = r.get("pressed_keys", [])
-		check("pressed keys", p.has("Shift") and p.has("Q") and p.has("E") and p.has("R"), str(p))
+		check("pressed keys", p.has("Shift") and p.has("Q") and p.has("E"), str(p))
 		var h := str(r.get("input_history"))
 		check("history keeps 5 s", h.contains("\"F\""), h.left(200))
 		check("history has the combo", h.contains("Shift") and h.contains("\"Q\"") and h.contains("\"E\""))
@@ -145,64 +148,25 @@ func _run() -> void:
 		check("new match instance", r.get("match_instance_id") == str(game.m.get_instance_id()) and r.get("match_instance_id") != old_instance, str(r.get("match_instance_id")))
 		check("scene instance", r.get("scene_instance_id") == str(game.get_instance_id()), str(r.get("scene_instance_id")))
 		check("phases", r.get("previous_phase") == old_phase and r.get("new_phase") == "SERVE", "%s -> %s" % [r.get("previous_phase"), r.get("new_phase")])
-		var ie: Dictionary = r.get("input_event") if r.get("input_event") is Dictionary else {}
-		check("event codes", int(ie.get("keycode", 0)) == KEY_R and int(ie.get("physical_keycode", 0)) == KEY_R, str(ie))
-		check("event shift", ie.get("shift_pressed") == true and ie.get("echo") == false, str(ie))
 
-	# 3. mid-match one R is not enough; holding it (key repeat) is still one press
+	# 3. there is no restart key: R changes nothing and logs nothing, mid-match, paused or at the end
 	await start_match(4, 4)
 	m = game.m
 	before = entries().size()
-	key(KEY_R, true)
-	await ticks(2)
-	for i in 5:
-		key(KEY_R, true, true)
-		await ticks(2)
-	key(KEY_R, false)
-	await ticks(2)
-	check("one R keeps the match", game.m == m and game.m.score == [4, 4], str(game.m.score))
-	check("one R asks to press again", game.hud._call.visible and game.hud._call.text.contains("R AGAIN"), game.hud._call.text)
-	got = entries().slice(before)
-	check("one R is logged, not as a reset", got.size() == 1 and got[0].get("reset_reason") == "key_R_unconfirmed"
-		and got[0].get("new_score") == [4.0, 4.0], str(got.map(func(e): return e.get("reset_reason"))))
-	check("older reset still in the file", entries().any(func(e): return e.get("reset_reason") == "key_R"))
-
-	# the confirmation expires
-	await wait_ms(2200)
 	await tap_r()
-	check("a late second R only arms again", game.m == m and game.m.score == [4, 4], str(game.m.score))
 	await tap_r()
-	check("then a quick second R restarts", game.m != m and game.m.score == [0, 0], str(game.m.score))
-	check("the restart takes the prompt away", not (game.hud._call.visible and game.hud._call.text.contains("R AGAIN")), game.hud._call.text)
-
-	# an armed R does not carry over into the next match
-	await start_match(2, 1)
-	await tap_r()
-	await start_match(2, 1)
-	m = game.m
-	await tap_r()
-	check("new match forgets the first R", game.m == m and game.m.score == [2, 1], str(game.m.score))
-
-	# paused is still mid-match
-	await start_match(6, 6)
-	m = game.m
 	key(KEY_P, true); key(KEY_P, false)
 	await ticks(4)
 	await tap_r()
-	check("paused: one R keeps the match", game.m == m and game.m.score == [6, 6], str(game.m.score))
 	await tap_r()
-	check("paused: R R restarts", game.m != m and game.m.score == [0, 0] and game.state == game.State.PLAY, str(game.m.score))
-
-	# the match is over: nothing left to lose, one R plays again
-	game.points = 11
+	check("R keeps the running match", game.m == m and game.m.score == [4, 4] and game.state == game.State.PAUSE, str(game.m.score))
 	await start_match(10, 0)
 	game.m.award(0, "IN")
 	await ticks(4)
-	before = entries().size()
+	m = game.m
 	await tap_r()
-	got = entries().slice(before)
-	check("end screen: one R restarts", got.size() == 1 and got[0].get("reset_reason") == "key_R" and game.m.score == [0, 0],
-		str(got.map(func(e): return e.get("reset_reason"))))
+	check("R keeps the finished match", game.m == m and game.m.score == [11, 0], str(game.m.score))
+	check("R logs no reset", entries().slice(before).all(func(e): return e.get("reset_reason") == "api"), str(entries().slice(before)))
 
 	# 4. the end screen buttons still work and are named
 	for b in [["play_button", Vector2(640, 482)], ["menu_button", Vector2(640, 552)]]:

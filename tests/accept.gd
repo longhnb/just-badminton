@@ -1,6 +1,6 @@
 extends SceneTree
 ## acceptance on the isolated decision layer (no Match, no view):
-##   1. footwork: 3 m start, walk misses, lunge saves, 3.4 m still misses
+##   1. footwork: 3 m start, walk misses, a dive saves, 5.5 m still misses
 ##   2. block:    jump smash defence, press at every tick 0..60, normal and assisted
 ##   3. grid:     every intent x position resolves to a legal landing
 ## godot --headless --path . --script tests/accept.gd
@@ -20,7 +20,7 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 		printerr("FAIL ", what)
 
-func pickup(lunge: bool, step: float) -> Dictionary:
+func pickup(save: bool, step: float) -> Dictionary:
 	var m := Steps.new()
 	m.feet.z = step
 	var w := Win.new()
@@ -29,7 +29,7 @@ func pickup(lunge: bool, step: float) -> Dictionary:
 	var p := Vector3(0.18, 1.01, 0.75)
 	var v := Vector3(0, -4, 1.1)
 	for i in 25:
-		m.tick(Vector2.UP, false, lunge and i == 0)
+		m.tick(Vector2.UP, false, save and i == 0)
 		var e := w.tick(i, 1, m, Vector2.UP, p, v, Vector2.ZERO)
 		if e.state == "hit":
 			return {"tick": i, "feet": m.feet, "impact": p, "kind": e.kind}
@@ -68,13 +68,13 @@ func defend(at: int, lateral: float, cmd: String, assist: bool) -> Dictionary:
 
 func run_checks() -> void:
 	print("--- 1. footwork: start distance from net, shuttle 0.75 m from the tape, 1.01 m high")
-	for start in [2.6, 2.8, 3.0, 3.2, 3.4]:
+	for start in [2.6, 3.0, 3.4, 4.0, 5.5]:
 		var w := pickup(false, start)
-		var l := pickup(true, start)
-		print("%.1f walk=%s lunge=%s" % [start, "miss" if w.is_empty() else "t%d %s" % [w.tick, w.kind], "miss" if l.is_empty() else "t%d %s h=%.2f" % [l.tick, l.kind, l.impact.y]])
+		var d := pickup(true, start)
+		print("%.1f walk=%s dive=%s" % [start, "miss" if w.is_empty() else "t%d %s" % [w.tick, w.kind], "miss" if d.is_empty() else "t%d %s h=%.2f" % [d.tick, d.kind, d.impact.y]])
 	check(pickup(false, 3.0).is_empty(), "3.0 m: walking cannot reach")
-	check(pickup(true, 3.0).get("kind", "") == "net", "3.0 m: lunge saves with a net shot")
-	check(pickup(true, 3.4).is_empty(), "3.4 m: lunge is still not magic")
+	check(pickup(true, 3.0).get("kind", "") == "net", "3.0 m: a dive saves with a net shot")
+	check(pickup(true, 5.5).is_empty(), "5.5 m: a dive is still not magic")
 	print("--- 2. block a jump smash, press tick 0..60 (hitter at z=%.1f, lands %.1f deep, receiver x=0.25 z=%.2f)" % [4.0 * K, 4.5 * K, 3.45 * K])
 	for assist in [false, true]:
 		var ticks := []

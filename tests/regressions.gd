@@ -28,7 +28,7 @@ func _run() -> void:
 	shift_waits_for_the_direction()
 	ring_follows_the_chosen_serve()
 	receiver_has_no_serve_ring()
-	pause_drops_a_waiting_lunge()
+	pause_drops_a_waiting_dive()
 	empty_log_keeps_the_old_one()
 	evidence_log_is_never_rotated()
 	await game_scene()
@@ -112,7 +112,7 @@ func shift_waits_for_the_direction() -> void:
 		var c: Command = g.cmds[0]
 		var from: Vector3 = m.ath[0].pos
 		c.move = shift_move
-		c.lunge = true
+		c.dive = true
 		m.tick(g.cmds[0], g.cmds[1])
 		c.clear_pulses()
 		for k in after:
@@ -121,11 +121,11 @@ func shift_waits_for_the_direction() -> void:
 		ticks(g, 24)
 		return m.ath[0].pos - from
 	var late: Vector3 = move.call(Vector2.ZERO, Vector2(-1, 0), 4)
-	check(late.x < -0.6 and absf(late.z) < 0.2, "Shift then A 33 ms later lunges left (moved x %.2f z %.2f)" % [late.x, late.z])
+	check(late.x < -0.6 and absf(late.z) < 0.2, "Shift then A 33 ms later dives left (moved x %.2f z %.2f)" % [late.x, late.z])
 	var together: Vector3 = move.call(Vector2(-1, 0), Vector2(-1, 0), 0)
-	check(together.x < -0.6 and absf(together.z) < 0.2, "Shift with A held lunges left at once (x %.2f z %.2f)" % [together.x, together.z])
+	check(together.x < -0.6 and absf(together.z) < 0.2, "Shift with A held dives left at once (x %.2f z %.2f)" % [together.x, together.z])
 	var alone: Vector3 = move.call(Vector2.ZERO, Vector2.ZERO, 0)
-	check(alone.z < -0.6 and absf(alone.x) < 0.2, "Shift alone still lunges forward (x %.2f z %.2f)" % [alone.x, alone.z])
+	check(alone.z < -0.6 and absf(alone.x) < 0.2, "Shift alone still dives forward (x %.2f z %.2f)" % [alone.x, alone.z])
 
 ## Right click = short serve, E = flick: the ring moves with the serve that was asked for.
 func ring_follows_the_chosen_serve() -> void:
@@ -151,12 +151,12 @@ func receiver_has_no_serve_ring() -> void:
 	check(m.phase == Match.Phase.TOSS and m.plan_shot(0, Vector3(0, 0, -5)).kind != "high_serve",
 		"while the opponent tosses, the receiver's ring is not a serve")
 
-func pause_drops_a_waiting_lunge() -> void:
+func pause_drops_a_waiting_dive() -> void:
 	var g := at_serve(1)
 	var m: Match = g.m
 	var c: Command = g.cmds[0]
 	var from: Vector3 = m.ath[0].pos
-	c.lunge = true
+	c.dive = true
 	m.tick(g.cmds[0], g.cmds[1])
 	c.clear_pulses()
 	m.cancel_pending(0, "pause")
@@ -225,8 +225,8 @@ func game_scene() -> void:
 		check(not g.binder.q_held, "Q released during pause is released (key lights %s)" % ("on" if lights else "off"))
 		key(KEY_Q, true)
 		await frames(3)
-		await tap(KEY_R)
-		await tap(KEY_R)
+		g.start_play("test")
+		await process_frame
 		check(g.binder.q_held, "Q held through a restart still counts (key lights %s)" % ("on" if lights else "off"))
 		key(KEY_Q, false)
 		await frames(3)
@@ -238,10 +238,9 @@ func game_scene() -> void:
 	await frames(200)
 	await tap(KEY_J)
 	await frames(5)
-	await tap(KEY_R)
-	await tap(KEY_R)
+	g.start_play("test")
 	var first := press_lines()
-	check(first >= 1, "R R keeps the rows of the match it ends (%d)" % first)
+	check(first >= 1, "a restart keeps the rows of the match it ends (%d)" % first)
 	await frames(200)
 	await tap(KEY_J)
 	await frames(5)
@@ -255,8 +254,7 @@ func game_scene() -> void:
 	await serve_reaches_the_player(g)
 	DirAccess.remove_absolute(PRESS_LOG)
 	await tap(KEY_J)
-	await tap(KEY_R)
-	await tap(KEY_R)
+	g.start_play("test")
 	check(FileAccess.file_exists(PRESS_LOG) and FileAccess.get_file_as_string(PRESS_LOG).contains(",cancelled,restart,"),
 		"a press waiting at restart is logged as cancelled")
 
@@ -276,6 +274,63 @@ func game_scene() -> void:
 		check(size > 0 and size < 2 * 1024 * 1024, "%s was rotated (%d bytes)" % [path.get_file(), size])
 		check(FileAccess.file_exists(path + ".old"), "%s keeps the previous file as .old" % path.get_file())
 	check(FileAccess.get_file_as_string(REAL_LOG) == "the player's own data", "a headless run leaves the player's press log alone")
+
+	await r_does_not_restart(g)
+	no_control_list_on_the_right(g)
+	await pause_screen_offers_restart_and_menu(g)
+
+func r_does_not_restart(g: Node) -> void:
+	g.start_play("test")
+	await frames(5)
+	var m: Match = g.m
+	await tap(KEY_R)
+	await tap(KEY_R)
+	check(g.m == m, "R twice keeps the running match")
+	m.phase = Match.Phase.OVER
+	g._on_finished(0)
+	await tap(KEY_R)
+	check(g.m == m, "R on the end screen keeps the finished match")
+
+## The key lights bottom left are the only in-match control guide.
+func no_control_list_on_the_right(g: Node) -> void:
+	var texts: Array = g.hud.find_children("*", "Label", true, false).map(func(l: Label): return l.text)
+	for gone: String in ["LMB", "RMB", "deep", "short", "attack", "jump", "dive", "move", "pause"]:
+		check(not gone in texts, "the control list on the right is gone (%s)" % gone)
+	check(not texts.any(func(t: String): return t.contains("restart")), "no help text offers a restart key")
+
+func click(at_canvas: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = root.get_final_transform() * at_canvas      # the headless window is tiny and stretched
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await process_frame
+	await process_frame
+
+func pause_screen_offers_restart_and_menu(g: Node) -> void:
+	var again := Vector2(640, 432)
+	var menu := Vector2(640, 502)
+
+	g.start_play("test")
+	await frames(5)
+	var m: Match = g.m
+	m.score[0] = 3
+	await click(again)
+	await click(menu)
+	check(g.m == m and g.state == g.State.PLAY, "the pause buttons are not there during play")
+
+	await tap(KEY_P)
+	await click(Vector2(200, 200))
+	check(g.m == m and g.state == g.State.PAUSE, "a click beside the buttons keeps the game paused")
+	await click(again)
+	check(g.m != m and g.m.score == [0, 0] and g.state == g.State.PLAY, "PLAY AGAIN on the pause screen starts a new match")
+
+	await tap(KEY_P)
+	await click(menu)
+	check(g.state == g.State.MENU and g.hud.mode == g.hud.Mode.MENU, "MENU on the pause screen goes to the menu")
 
 ## The CPU serves; returns on the tick its serve is in flight towards player 0.
 func serve_reaches_the_player(g: Node) -> void:

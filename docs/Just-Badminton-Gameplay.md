@@ -37,7 +37,7 @@ Dùng InputMap hiện tại. Các phím dưới là đề xuất nếu chưa có
 | Trái hoặc J | Đưa cầu sâu, tận dụng cơ hội trên cao | Bình thường phông hoặc nâng. Khi nhảy đúng tư thế thì đập. Cầu nổi trên lưới thì vồ. |
 | Phải hoặc K | Làm cầu rơi ngắn | Cuối sân bỏ nhỏ, gần lưới gài, bị đập thì chặn. Có thể đổi từ ý đồ khác sang đây trước khi khóa. |
 | Space | Tự bật nhảy | Không tự đánh. Muốn đập, chờ thân người lên cao rồi bấm trái. |
-| Shift + hướng | Rướn cứu một bước | Xung di chuyển ngắn, giữ hướng sau khi xuất phát. Bấm đánh riêng. Không hướng thì rướn về trước. |
+| Shift + hướng | Bay người cứu cầu | Bay khoảng 2,5 m theo hướng bấm, giữ hướng sau khi xuất phát, rồi nằm sàn và đứng dậy. Bấm đánh riêng. Không hướng thì bay về trước. |
 | E hoặc nút hông | Tấn công không cần nhảy | Đủ cao đập đứng, ngang thân tạt, ở trước lưới đẩy. |
 | Q kèm E hoặc Q kèm trái khi nhảy | Đập giảm lực | Chỉ khi đủ góc đập. Q không tăng tầm với. |
 | Q kèm phải | Chém | Cắt bỏ nhỏ hay vê sát lưới. Trước smash ưu tiên chặn. |
@@ -83,7 +83,7 @@ Trong steps.gd, dùng vận tốc mục tiêu theo hướng điều khiển và 
 | Đối thủ chạm | Mở split 14 tick, hướng mới có thể thoát ngay | Nhún trước khi đối thủ chạm nếu thấy chuẩn bị, hai mũi giày chạm sàn gần nhịp phát lực. Không khóa phím. |
 | Di chuyển | Phân biệt chạy, bước ngang, lùi, phanh | Dưới hai bước dùng chasse, xa hơn dùng bước chéo. Ngực vẫn hướng cầu, hông xoay theo chân. |
 | Đảo chiều | Khi vận tốc ngược hướng mới đủ lớn, phanh và giảm thăng bằng | Chân ngoài trụ, hông qua chân rồi đạp ngược. Chỉ khóa bàn chân chống trong thời gian chịu tải. |
-| Rướn | 19 tick đi khoảng 1 m, 24 tick hồi, vẫn đánh được | Chân phía vợt bước dài, gối hướng theo mũi giày. Vợt tới trước chân, chân sau kéo theo. Không trượt cả mô hình nằm ngang. |
+| Bay cứu | 48 tick bay (vẫn đánh được), 60 tick nằm (không đánh), 26 tick đứng dậy | Cả người đổ theo hướng bay, hai tay vươn qua đầu, chân kéo theo sau. |
 | Nhảy | Có bộ đệm bật 10 tick, tiếp đất hồi 13 tick | Thân nghiêng, vai không cầm vợt dẫn trước. Khi đập xoay vai, khuỷu đi trước đầu vợt, tiếp đất gối chùng và bước về. |
 
 Khóa chân bằng cách lưu vị trí thế giới lúc chân chịu tải. Dùng IK hai đoạn cho hông–gối–cổ chân. Khi đế chân cần đi xa hơn chiều dài chân thì nhả khóa và bắt bước mới. Không kéo dài xương. Đồng bộ chu kỳ bước theo quãng đường đi được, tránh phát hoạt ảnh chạy ở tốc độ cố định. Không đẩy root từ cả animation và bộ điều khiển cùng lúc.
@@ -93,7 +93,7 @@ Khóa chân bằng cách lưu vị trí thế giới lúc chân chịu tải. D�
 Một cú phông có thể rơi sát cuối sân nhưng điểm có thể đập nằm phía trước đó. Dấu rơi chỉ mô tả nơi cầu rơi nếu không ai đánh. Không dùng dấu đó làm đích chạy bắt buộc.
 
 1. Khi có lệnh, sao chép trạng thái chân. Dự báo từng tick chân với hướng hiện tại và cầu với cùng hàm tích phân của trận. Ngừng ngay khi gặp sàn hoặc lưới. Không đọc hướng bấm tương lai.
-2. Từng mẫu tính vai sau khi hạ gối và nghiêng thân. Độ nghiêng tối đa 12,5 cm hoặc 21 cm khi rướn. Giới hạn từ vai đã hiệu chỉnh tới tâm dây là 0,145–1,30 m. Không chạm bên kia lưới. Mẫu quá sau thân bị loại.
+2. Từng mẫu tính vai sau khi hạ gối và nghiêng thân. Độ nghiêng tối đa 12,5 cm. Khi đang bay cứu, vai tính ở cao 0,45 m, trước chân 0,55 m theo hướng bay; đang nằm sàn thì không đánh được. Giới hạn từ vai đã hiệu chỉnh tới tâm dây là 0,145–1,30 m. Không chạm bên kia lưới. Mẫu quá sau thân bị loại.
 3. Chọn mẫu có q cao, gần trước thân khoảng 42 cm và không quá muộn. Phạt mạnh khi cầu dưới 65 cm để tránh chờ cầu xuống sát giày. Với phòng thủ bỏ phạt thiếu thời gian vung dài.
 4. Tính lại khi còn xa. Khi khóa, cố định điểm chạm, tick và ý đồ. Ở tick chạm, kiểm tra lại cơ thể thật và khoảng cách tâm dây đến nút bần. Sai số tối đa 11,5 cm ở chế độ dễ, 7,5 cm ở chế độ thường. Một cầu đã đổi hướng dùng id mới.
 5. Trường hợp hụt vẫn chạy hoạt ảnh hụt, không phát âm thanh trúng và không sửa vận tốc. Hủy lệnh chờ khi hết pha, kể cả khi cầu chạm đất trước hạn.
@@ -153,7 +153,7 @@ Muốn kiểm tra người mới có kịp đỡ, hãy đo thời gian từ lúc
 
 | File | Trách nhiệm |
 |---|---|
-| steps.gd | Trạng thái chân, phanh, bật, rướn và bản sao để dự đoán |
+| steps.gd | Trạng thái chân, phanh, bật, bay cứu và bản sao để dự đoán |
 | window.gd | Một lệnh đang đợi cho mỗi người, tìm và xác nhận điểm chạm |
 | stroke.gd | Tay, ý đồ, loại cú, chất lượng, đích và phương án khi thiếu góc |
 | flight.gd | Tích phân, cắt lưới/sàn, giải vận tốc |
@@ -165,7 +165,7 @@ Muốn kiểm tra người mới có kịp đỡ, hãy đo thời gian từ lúc
 1. Cố định 120 Hz, có thể dùng bộ tích lũy trong module nếu dự án đang chạy vật lý ở tần số khác. Không chạy flight theo FPS hiển thị. Khởi tạo mỗi người một Steps và Window, mỗi sân một Court. Dùng chung cờ doubles. Mỗi đội quy ước side = +1 hoặc −1. Thời gian t là số tick nguyên tăng dần.
 2. Chỉ khi giao, lấy parity = +1 nếu điểm bên giao chẵn, −1 nếu lẻ, tính theo góc nhìn bên giao. Chọn điểm chạm thực trước người ở đúng bên và dưới 1,15 m theo luật thử. Gọi Stroke.launch với pose gồm point và q, truyền service_side = parity, rồi Court.start(side, parity, origin, shot). Kiểm tra chân, thứ tự người giao, người nhận và bảng điểm ở lớp luật hiện có. Court chỉ trả bên thắng pha, không quản lý cả set.
 3. Sau mỗi lần giao hoặc commit thành công, gọi steps.opponent_contact() và window.incoming(court.id, is_attack) đúng một lần cho từng người đủ điều kiện bên nhận. is_attack đúng khi last là smash, jump_smash, half hoặc kill. Trong giao đôi chỉ kích hoạt người nhận chéo hợp lệ. Không cho đồng đội của bên vừa đánh nhận lại. Nếu tạo Court mới cần Window mới hoặc số id tăng liên tục.
-4. Ở mỗi tick, đọc input đã xếp hàng theo thứ tự. steps.tick(stick, jump_edge, lunge_edge) một lần cho mỗi người. Chỉ bên nhận gọi window.press(t, court.id, cmd, q_held) khi có cạnh nhấn. Sau đó gọi window.tick(t, court.id, steps, stick, Court.localize(court.p, side), Court.localize(court.v, side), aim). Không truyền vận tốc chuột vào stick.
+4. Ở mỗi tick, đọc input đã xếp hàng theo thứ tự. steps.tick(stick, jump_edge, dive_edge) một lần cho mỗi người. Chỉ bên nhận gọi window.press(t, court.id, cmd, q_held) khi có cạnh nhấn. Sau đó gọi window.tick(t, court.id, steps, stick, Court.localize(court.p, side), Court.localize(court.v, side), aim). Không truyền vận tốc chuột vào stick.
 5. Với prepare và locked, đưa pose dự kiến cho animation và dùng at để khớp thời gian. Với hit, thêm uid dạng số nguyên không âm và side, gom kết quả tất cả người chơi rồi gọi court.commit(events) đúng một lần. Nếu cùng tick, ưu tiên q lớn rồi uid nhỏ. Chỉ người thắng mới phát hiệu ứng. Nếu đã kết thúc pha, xóa hàng chờ. Không chạy đồng thời bộ đánh cũ.
 6. Gọi court.step() đúng một lần sau khi phân xử. Nếu trả winner thì chuyển đến lớp tính điểm hiện tại. Khi render, nội suy snapshot, không nội suy ngược vào state. Xem tests/rally.gd để có chuỗi gọi chạy được.
 7. Với web online, máy chủ tự tính các bước trên từ input, không nhận pose, q hay vận tốc từ client. Client được dự đoán nhún chân, vung vợt và hướng ngắm. Gắn input_seq, tick, flight_id, player_id. Chống trùng theo player_id và input_seq, bác id cũ. Đối soát bằng snapshot máy chủ. Không cho rewind vượt một lần chạm đã xác nhận. Chưa có transport hoặc rollback trong gói. Trước khi thêm bù trễ hãy đo RTT, jitter và chênh thời điểm hiển thị giữa hai máy.

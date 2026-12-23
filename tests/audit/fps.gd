@@ -1,5 +1,5 @@
 extends "res://tests/audit/common.gd"
-## Lunge activations, counted on EVERY physics tick of press, hold, release and recovery.
+## Dive activations, counted on EVERY physics tick of press, hold, release and recovery.
 ##   godot --headless --fixed-fps 30 --path . --script tests/audit/fps.gd -- --fps=30
 ## "old_window" repeats what the previous harness did (only the 48 ticks after release) for comparison.
 
@@ -24,7 +24,7 @@ func _sample() -> void:
 	if phase == "":
 		return
 	var a = game.m.ath[0]
-	var active: bool = a.steps.burst > 0
+	var active: bool = a.steps.dive > 0
 	sampled += 1
 	if active and not active_before:
 		found[phase] += 1
@@ -39,6 +39,8 @@ func _sample() -> void:
 func scenario(name: String, presses: Array, expected: int) -> void:
 	game.start_play()
 	await ticks(120)
+	game.m.server = 1            # the player receives: a server holding the shuttle cannot dive
+	game.m.reset_serve()
 	found = {"press": 0, "hold": 0, "release": 0, "recovery": 0}
 	old_found = 0
 	sampled = 0
@@ -76,6 +78,6 @@ func _run() -> void:
 	await boot()
 	sampler.on_physics = _sample
 	await scenario("wasd_D_A_W_S", [[KEY_D], [KEY_A], [KEY_W], [KEY_S]], 0)
-	# positive control: exactly one Lunge must be seen, or the counter proves nothing
+	# positive control: exactly one dive must be seen, or the counter proves nothing
 	await scenario("control_one_activation", [[KEY_D, KEY_SHIFT]], 1)
 	quit(1 if failed > 0 else 0)

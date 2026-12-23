@@ -5,6 +5,7 @@ extends Node3D
 const T = preload("res://src/toon.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Shots = preload("res://src/shots.gd")
+const Rig = preload("res://src/rig.gd")
 
 const SHOULDER_L := Vector3(0.22, 0.93, 0.0)
 const RACKET_LEN := 0.52
@@ -34,7 +35,7 @@ class Foot:
 	var due := true             # has not stepped yet in this half of the stride
 
 var yawn := Node3D.new()      # yaw only
-var tilt := Node3D.new()      # lean / squash (pivot at hips)
+var tilt := Node3D.new()      # lean / squash / dive pitch (pivot at hips)
 var head := Node3D.new()
 var legs: Array[MeshInstance3D] = []
 var shoes: Array[MeshInstance3D] = []
@@ -173,7 +174,18 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	position = a.pos
 	var vh := Vector2(a.vel.x, a.vel.z)
 	var sp := vh.length()
-	var runk := clampf(sp / 6.0, 0.0, 1.2) if a.grounded else 0.0
+	# ---- dive save: `flat` is how much of the body is off its feet (0 standing, 1 stretched out)
+	var diving: bool = a.steps.phase == "dive"
+	var lying: bool = a.steps.phase == "down"
+	var flown := float(Rig.DIVE_TICKS - a.steps.dive) * Athlete.DT
+	var risen := 1.0 - float(a.steps.down) / Rig.DOWN_TICKS
+	var flat := 0.0
+	if diving:
+		flat = _ease(flown / 0.12)
+		position.y += maxf(0.0, 2.3 * flown - 7.5 * flown * flown)      # the leap is drawn only; the sim stays on the floor
+	elif lying:
+		flat = 1.0 - smoothstep(0.6, 1.0, risen)
+	var runk := clampf(sp / 6.0, 0.0, 1.2) if a.grounded and not (diving or lying) else 0.0
 	# ---- facing: toward the net, turning toward aim while hitting
 	var fwd := Vector2(0, -s)
 	var want := fwd
@@ -184,9 +196,12 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	elif sp > 1.2:
 		want = (fwd * 1.0 + vh.normalized() * 0.9).normalized()
 	var base := atan2(-fwd.x, -fwd.y)
+	if diving or lying:
+		want = a.steps.axis * s
 	var target_yaw := atan2(-want.x, -want.y)
 	var off := wrapf(target_yaw - base, -PI, PI)
-	off = clampf(off, -1.05, 1.05)
+	if not (diving or lying):
+		off = clampf(off, -1.05, 1.05)
 	yaw = lerp_angle(yaw, base + off, 1.0 - exp(-16.0 * dt))
 	yawn.rotation.y = yaw
 
@@ -203,10 +218,12 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	tilt.position = Vector3(0, 0.38 - crouch * 0.6 + step_body_y(step_bob, idle), 0)
 	var lean_x := -0.14 * runk
 	var roll := 0.0
-	if sp > 0.5:
+	if sp > 0.5 and not (diving or lying):
 		var local_v := Vector3(vh.x, 0, vh.y).rotated(Vector3.UP, -yaw)
 		lean_x = local_v.z * 0.028
 		roll = -local_v.x * 0.025
+	if diving or lying:
+		lean_x = -1.45 * flat
 	tilt.rotation = Vector3(lean_x, 0.0, roll)
 	var wob := 0.0
 	if a.swinging:
@@ -218,7 +235,7 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 		gait_dir = Vector3(vh.x, 0.0, vh.y).normalized()
 	var body := Vector3(a.pos.x, 0.0, a.pos.z)
 	var flat_vel := Vector3(a.vel.x, 0.0, a.vel.z)
-	var held := a.grounded
+	var held := a.grounded and not (diving or lying)
 	var warped := body.distance_to(gait_from) > 0.5   # put somewhere else (new point): no footstep to keep
 	gait_from = body
 	var moving := sp > 0.5      # Athlete.stride stops growing below this
@@ -273,7 +290,9 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 		var toe := angle_difference(yaw, f.face)
 		if not held:
 			var pose := stand
-			if not a.grounded:
+			if diving or lying:       # legs trail behind the body, then come back under it
+				pose = stand.lerp(Vector3(side_k * 0.14, 0.3, 0.51), flat)
+			elif not a.grounded:
 				pose = Vector3(side_k * 0.14, 0.2 + (0.1 if k == 0 else 0.0), -0.16 if k == 0 else 0.06)
 			# remember where the pose leaves the shoe, so that it lands there
 			shoe = pose
@@ -287,6 +306,8 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 		var side_k := -1.0 + 2.0 * k
 		var foot := drawn[k] + Vector3(0, 0, 0.04)   # the ankle sits behind the middle of the shoe
 		var hp := Vector3(side_k * 0.12, 0.36 - crouch * 0.6 + step_bob * 0.3, 0.0)
+		if diving or lying:
+			hp = hp.lerp(tilt.transform * Vector3(side_k * 0.12, 0.05, 0.05), flat)
 		var ankle := foot + Vector3(0, 0.07, 0)
 		var knee := hp.lerp(ankle, 0.5) + Vector3(0, 0, -0.07 - crouch * 0.5)
 		T.link(legs[k * 2], hp, knee, 0.092)
@@ -345,6 +366,11 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 		hand_pos = sh_r + dir * hand_d
 		racket_dir = (head_pos - hand_pos).normalized()
 		lhand = sh_l + Vector3(-0.1, -0.05, -0.35) * (1.0 - clampf(t / 0.2, 0, 1)) + Vector3(-0.2, -0.15, 0.2) * clampf(t / 0.2, 0, 1)
+	if diving or lying:       # both arms reach out past the head
+		if not a.swinging:
+			hand_pos = hand_pos.lerp(tilt.transform * Vector3(0.18, 0.65, 0.0) + Vector3(0, 0, -0.35), flat)
+			racket_dir = racket_dir.lerp(Vector3(0.2, 0.1, -1.0).normalized(), flat).normalized()
+		lhand = lhand.lerp(tilt.transform * Vector3(-0.2, 0.75, 0.0) + Vector3(0, 0, -0.4), flat)
 	hand_r.position = hand_pos
 	hand_l.position = lhand
 	var yv := racket_dir
@@ -357,6 +383,10 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	var sh_scale := 1.0 - clampf(a.pos.y * 0.25, 0.0, 0.5)
 	shadow.global_position = Vector3(a.pos.x, 0.012, a.pos.z)
 	shadow.scale = Vector3(1.25, 1.0, 0.95) * sh_scale
+	shadow.rotation.y = 0.0
+	if diving or lying:
+		shadow.rotation.y = lerp_angle(0.0, yawn.rotation.y, flat)
+		shadow.scale = shadow.scale.lerp(Vector3(1.0, 1.0, 1.9), flat)
 
 ## Racket cock-back pose per stroke, in body space (forward is -z, +x is the racket side).
 static func _cock_offset(stroke: String) -> Vector3:

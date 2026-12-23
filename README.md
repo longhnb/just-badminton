@@ -1,6 +1,6 @@
 # Just Badminton
 
-Game cầu lông 3D chibi chạy trên trình duyệt (Godot 4.8, GL Compatibility / WebGL2, single-thread), lấy cảm hứng trực tiếp từ cách chơi và giao diện của *just volleyball* (temkosoft): camera cao sau lưng nhìn chếch xuống, **ngắm bằng chuột**, **mỗi cú đánh là một lần bấm**, nhảy để đập và rướn người cứu cầu.
+Game cầu lông 3D chibi chạy trên trình duyệt (Godot 4.8, GL Compatibility / WebGL2, single-thread), lấy cảm hứng trực tiếp từ cách chơi và giao diện của *just volleyball* (temkosoft): camera cao sau lưng nhìn chếch xuống, **ngắm bằng chuột**, **mỗi cú đánh là một lần bấm**, nhảy để đập và bay người cứu cầu.
 
 > Đây là tác phẩm cầu lông riêng với nhân vật, sân và âm thanh riêng; không dùng tài sản của game gốc. Phân tích chi tiết và lý do thiết kế: [docs/JV-ANALYSIS.md](docs/JV-ANALYSIS.md).
 
@@ -11,7 +11,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Thao tác | Phím / chuột |
 |---|---|
 | Di chuyển | `W A S D` hoặc mũi tên |
-| Rướn một bước dài | `Shift` + hướng (bấm `Shift` sớm hơn hướng một chút vẫn tính; chỉ `Shift` thì rướn lên lưới) |
+| Bay người cứu cầu | `Shift` + hướng (bấm `Shift` sớm hơn hướng một chút vẫn tính; chỉ `Shift` thì bay lên lưới). Bấm chuột riêng để đánh; sau đó nằm sàn một nhịp rồi mới dậy |
 | Nhảy | `Space` (bấm rồi đánh khi đang lên để đập) |
 | **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
 | Đánh sâu (phông / nâng) | Chuột trái hoặc `J` |
@@ -22,7 +22,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Bảng thống kê | giữ `Tab` |
 | Cụm phím sáng góc trái dưới | `H` ẩn/hiện |
 | Chế độ tập (hiện kết quả từng lần bấm) | `T`, hoặc `godot --path . -- --practice`, hoặc `?practice=1` trên URL bản web |
-| Tạm dừng / chơi lại | `P` hoặc `Esc` / `R` hai lần trong 2 giây (hết trận: một lần) |
+| Tạm dừng (có nút `PLAY AGAIN` và `MENU`) | `P` hoặc `Esc` |
 
 Chỉ **lúc bấm xuống** mới có tác dụng: giữ phím hay nhả chuột không làm gì. Bấm sớm một chút cũng được, game tự chọn điểm chạm tốt nhất trong 0,2 giây (khoảng 0,33 giây khi đỡ cú tấn công).
 
@@ -59,14 +59,15 @@ Hai file cục bộ trong `user://`, không gửi đi đâu: `press_log.csv` (m�
 ```sh
 export HOME="$(mktemp -d)"    # chạy trong một terminal riêng: test không đụng cài đặt và log thật
 godot --headless --path . --script tests/verify.gd     # luật, giao cầu, tên cú, trận AI, camera, HUD; exit code 1 nếu lỗi
-godot --headless --path . --script tests/accept.gd     # lớp quyết định cú: rướn cứu 3 m, đỡ đập 61 thời điểm, lưới 810 cú
+godot --headless --path . --script tests/accept.gd     # lớp quyết định cú: bay cứu ở xa, đỡ đập 61 thời điểm, lưới 810 cú
+godot --headless --path . --script tests/dive.gd       # bay người cứu cầu: quãng bay, nằm sàn, cứu được quả xa, hoạt ảnh
 godot --headless --path . --script tests/sim.gd        # qua Match thật: một lần bấm một cú, giao cầu, tính xác định, AI
 godot --headless --path . --script tests/paths.gd      # từng nhánh qua adapter thật, log CSV, đồng bộ vợt
 godot --headless --path . --script tests/input.gd      # cụm phím sáng + adapter + Q
 godot --headless --path . --script tests/flow.gd       # cảnh game thật: phím, tạm dừng, focus
 godot --headless --path . --script tests/cases.gd      # 24 ca của review chạy trên mã game
 godot --headless --path . --script tests/gait.gd       # bàn chân không trượt khi chạy, đổi hướng, xoay
-godot --headless --path . --script tests/reset.gd      # phím R và nhật ký reset trận
+godot --headless --path . --script tests/reset.gd      # nhật ký reset trận
 godot --headless --path . --script tests/regressions.gd   # các lỗi đã sửa, không cho quay lại
 godot --headless --path . --script tests/no_versions.gd   # không số phiên bản nào trong tên file và code
 ```

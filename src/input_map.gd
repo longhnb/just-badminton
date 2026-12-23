@@ -57,7 +57,7 @@ func feed(e: InputEvent) -> Array:
 			KEY_SPACE:
 				cmd.jump_press = true
 			KEY_SHIFT:
-				cmd.lunge = true
+				cmd.dive = true
 	return lights_of(e)
 
 ## After a pause / focus loss the held state is unknown: read it back from the device.

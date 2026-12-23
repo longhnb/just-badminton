@@ -6,39 +6,41 @@ var feet := Vector3.ZERO
 var velocity := Vector3.ZERO
 var phase := "ready"
 var split := 0
-var burst := 0
+var dive := 0                     # ticks of flight left
+var down := 0                     # ticks on the floor left
 var settle := 0
 var axis := Vector2.ZERO
 var balance := 1.0
 var tired := 0
 var jump_request := 0
-var lunge_wait := 0               # Shift is down, the direction key has not arrived yet
+var dive_wait := 0                # Shift is down, the direction key has not arrived yet
 var lo := Vector2(-99.0, -99.0)   # local clamp (x, z)
 var hi := Vector2(99.0, 99.0)
 
 func opponent_contact() -> void:
-	if feet.y <= 0 and burst == 0 and settle == 0:
+	if feet.y <= 0 and dive == 0 and down == 0 and settle == 0:
 		split = 14
 
-func tick(stick: Vector2, jump := false, lunge := false) -> void:
+func tick(stick: Vector2, jump := false, save := false) -> void:
 	var dir := stick.limit_length()
 	if jump:
 		jump_request = 10
 	var grounded := feet.y <= 0 and velocity.y <= 0
-	if grounded and settle == 0 and burst == 0:
+	if grounded and settle == 0 and dive == 0 and down == 0:
 		var aimed := dir.length() > 0.01
-		var go := (lunge or lunge_wait > 0) and aimed
-		if lunge and not aimed:
-			lunge_wait = R.LUNGE_GRACE
-		elif lunge_wait > 0 and not aimed:
-			lunge_wait -= 1
-			go = lunge_wait == 0          # no direction came: forward, towards the net
+		var go := (save or dive_wait > 0) and aimed
+		if save and not aimed:
+			dive_wait = R.DIVE_GRACE
+		elif dive_wait > 0 and not aimed:
+			dive_wait -= 1
+			go = dive_wait == 0          # no direction came: forward, towards the net
 		if go:
-			lunge_wait = 0
-			burst = 19
+			dive_wait = 0
+			dive = R.DIVE_TICKS
 			jump_request = 0
+			split = 0
 			axis = dir.normalized() if aimed else Vector2.UP
-		elif lunge_wait > 0:
+		elif dive_wait > 0:
 			jump_request = 0
 		elif jump_request > 0:
 			velocity.y = R.JUMP_V
@@ -64,15 +66,22 @@ func tick(stick: Vector2, jump := false, lunge := false) -> void:
 	if not grounded:
 		phase = "jump" if velocity.y > 0 else "fall"
 		accel = R.AIR_ACCEL
-	if burst > 0:
-		phase = "lunge"
-		flat = axis * (3.6 + 5.4 * burst / 19.0)
-		burst -= 1
-		if burst == 0:
-			settle = 24
+	if dive > 0:          # committed: the stick does nothing until the body is up again
+		phase = "dive"
+		flat = axis * (R.DIVE_SPEED - R.DIVE_DRAG * DT * (R.DIVE_TICKS - dive))
+		dive -= 1
+		if dive == 0:
+			down = R.DOWN_TICKS
+	elif down > 0:
+		phase = "down"
+		flat = flat.move_toward(Vector2.ZERO, R.SLIDE_BRAKE * DT)
+		down -= 1
+		if down == 0:
+			settle = R.GETUP_TICKS
 	else:
 		flat = flat.move_toward(dir * top, accel * DT)
 	velocity = Vector3(flat.x, velocity.y - R.GRAV * DT, flat.y)
+	var was_z := feet.z
 	feet += velocity * DT
 	if feet.y <= 0:
 		if not grounded:
@@ -83,25 +92,28 @@ func tick(stick: Vector2, jump := false, lunge := false) -> void:
 	var old := feet
 	feet.x = clampf(feet.x, lo.x, hi.x)
 	feet.z = clampf(feet.z, lo.y, hi.y)
+	if phase == "dive" or phase == "down":      # the head is ahead of the feet: stop before the net, never push back
+		feet.z = maxf(feet.z, minf(was_z, R.DIVE_NET_GAP * maxf(-axis.y, 0.0)))
 	if old.x != feet.x:
 		velocity.x = 0
 	if old.z != feet.z:
 		velocity.z = 0
 	tired = 12 if braking else maxi(0, tired - 1)
-	balance = clampf(1.0 - tired * 0.018 - settle * 0.012 - (0.18 if burst > 0 else 0.0), 0.45, 1.0)
+	balance = clampf(1.0 - tired * 0.018 - settle * 0.012 - (0.3 if dive > 0 else 0.0), 0.45, 1.0)
 
 func forecast_copy():
 	var c = get_script().new()
 	c.feet = feet
 	c.velocity = velocity
-	c.burst = burst
+	c.dive = dive
+	c.down = down
 	c.settle = settle
 	c.axis = axis
 	c.tired = tired
 	c.split = split
 	c.phase = phase
 	c.jump_request = jump_request
-	c.lunge_wait = lunge_wait
+	c.dive_wait = dive_wait
 	c.balance = balance
 	c.lo = lo
 	c.hi = hi

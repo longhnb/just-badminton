@@ -1,25 +1,27 @@
 extends RefCounted
 ## Opponent. Reads the shuttle like a player would, then drives an Athlete through the same
-## Command the human uses: move, jump, lunge, aim and one press per flight.
+## Command the human uses: move, jump, dive, aim and one press per flight.
 const Flight = preload("res://src/flight.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Command = preload("res://src/command.gd")
 const Match = preload("res://src/match_sim.gd")
 const Court = preload("res://src/court.gd")
 const Shots = preload("res://src/shots.gd")
+const Rig = preload("res://src/rig.gd")
 const DT := Flight.DT
 const JUMP_RUN_SPEED := 5.9   # m/s the jump-smash decision assumes it can cover ground at
+const DIVE_REACH := 3.2       # metres a dive can still make up
 
 ## reaction  seconds before it starts moving after you hit          speed   share of top speed it uses
 ## err       placement noise (metres)                                 smash   chance to commit to a jump smash
-## attack    chance to pick an attacking shot (drive/kill/push/smash) lunge   chance to lunge
+## attack    chance to pick an attacking shot (drive/kill/push/smash) dive    willingness to dive for a save
 ## tricks    chance of drop / net shots
 ## "novice" is a calibration opponent (not selectable): a casual human.
 const LEVELS := {
-	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "smash": 0.0, "attack": 0.0, "lunge": 0.0, "tricks": 0.05, "accuracy": 0.4},
-	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "smash": 0.2, "attack": 0.2, "lunge": 0.2, "tricks": 0.1, "accuracy": 0.75},
-	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "smash": 0.65, "attack": 0.5, "lunge": 0.6, "tricks": 0.25, "accuracy": 1.0},
-	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "smash": 0.1, "attack": 0.1, "lunge": 0.1, "tricks": 0.15, "accuracy": 0.5},
+	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4},
+	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75},
+	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0},
+	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5},
 }
 
 var i := 1
@@ -36,7 +38,7 @@ var planned := false
 var plan_v := Vector3.ZERO
 var plan_kind := "clear"
 var aim_goal := Vector3.ZERO
-var lunged := false
+var dived := false
 var last_phase := -1
 
 func _init(idx: int = 1, level: String = "medium", seed_value: int = 7) -> void:
@@ -196,7 +198,7 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 
 # ------------------------------------------------------------------ output
 # _plan / _choose_shot pick the contact, the stroke and the target; what comes out is one intent pulse
-# per flight (left / right / E on the human's keyboard), plus move, jump, lunge and aim.
+# per flight (left / right / E on the human's keyboard), plus move, jump, dive and aim.
 const INTENT := {
 	"clear": "safe", "lift": "safe", "serve_long": "safe",
 	"drop": "soft", "net": "soft", "block": "soft", "serve_short": "soft",
@@ -253,7 +255,7 @@ func _rally(m: Match, a: Athlete, o: Athlete) -> void:
 	var hp := home(side, o.pos)
 	if m.last_hitter == i or m.since_hit < cfg.reaction:
 		planned = false
-		lunged = false
+		dived = false
 		replan = 0.0
 		_toward(a, hp)
 		return
@@ -272,10 +274,11 @@ func _rally(m: Match, a: Athlete, o: Athlete) -> void:
 	_toward(a, stand)
 	if dist < 0.08:
 		cmd.move = Vector2.ZERO
-	# one lunge when it is too far to run to in time
-	if not lunged and a.grounded and plan_t < 0.3 and dist > 1.0 and rng.randf() < cfg.lunge * 0.1:
-		cmd.lunge = true
-		lunged = true
+	# one dive when running cannot get there in time (a dive costs a second on the floor)
+	var short_by := dist - Rig.RUN_FWD * maxf(plan_t, 0.0)
+	if not dived and a.grounded and plan_t < 0.35 and short_by > 0.35 and dist < DIVE_REACH and rng.randf() < cfg.dive * 0.015:
+		cmd.dive = true
+		dived = true
 	if m.flight_id != _lead_flight:
 		_lead_flight = m.flight_id
 		_press_lead = clampf(0.15 + rng.randf_range(-1.0, 1.0) * float(cfg.err) * 0.045, 0.02, 0.3)

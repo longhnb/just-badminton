@@ -54,7 +54,7 @@ async function connect() {
   throw new Error('no chrome');
 }
 
-const KEYS = { Shift: ['Shift', 'ShiftLeft', 16], Q: ['q', 'KeyQ', 81], E: ['e', 'KeyE', 69], R: ['r', 'KeyR', 82], W: ['w', 'KeyW', 87], D: ['d', 'KeyD', 68] };
+const KEYS = { Shift: ['Shift', 'ShiftLeft', 16], Q: ['q', 'KeyQ', 81], E: ['e', 'KeyE', 69], W: ['w', 'KeyW', 87], D: ['d', 'KeyD', 68] };
 const down = new Set();
 async function key(name, pressed, repeat = false) {
   const [k, code, vk] = KEYS[name];
@@ -69,36 +69,12 @@ async function click(x, y) {
     await sleep(120);
   }
 }
-const tapR = async () => { await key('R', true); await sleep(50); await key('R', false); await sleep(100); };
-const HARMLESS = ['ready', 'ready_menu', 'scene_exit', 'key_R_unconfirmed'];
+const HARMLESS = ['ready', 'ready_menu', 'scene_exit'];
+// every new match and every score that goes down writes a line, so any other line is a reset
 const resets = () => lines.filter((l) => !HARMLESS.includes(l.reset_reason));
 
-// one lone R changes nothing and logs the live score and match instance; then let it expire
-async function probe() {
-  const before = lines.length;
-  await tapR();
-  await sleep(2300);
-  const hit = lines.slice(before).find((l) => l.reset_reason === 'key_R_unconfirmed');
-  if (!hit) throw new Error('probe: no key_R_unconfirmed (match over or game not listening)');
-  return { instance: hit.match_instance_id, score: hit.new_score, state: hit.new_match_state };
-}
-// a new match, then one toss that is left to drop: the CPU scores and keeps serving
-async function freshScoredMatch() {
-  await tapR(); await tapR();
-  await sleep(600);
-  await click(640, 220);
-  await sleep(3500);
-  for (let i = 0; i < 10; i++) {
-    const p = await probe();
-    if (p.score[0] + p.score[1] > 0) return p;
-    await click(640, 220);
-    await sleep(2000);
-  }
-  throw new Error('could not get a score other than 0-0');
-}
-
 const ORDERS = [['Shift', 'Q', 'E'], ['Shift', 'E', 'Q'], ['Q', 'Shift', 'E'], ['Q', 'E', 'Shift'], ['E', 'Shift', 'Q'], ['E', 'Q', 'Shift']];
-const rows = ['version,block,press_order,gap_ms,hold_ms,wasd,r_presses,match_instance_before,match_instance_after,score_before,score_after,new_reset_entries,reasons,result'];
+const rows = ['version,block,press_order,gap_ms,hold_ms,wasd,new_reset_entries,reasons,result'];
 const summary = [];
 let failed = false;
 
@@ -129,70 +105,47 @@ try {
   {
     const version = 'game', query = '';
     console.log(`${version}: loading ${base}${query}`);
-    await boot(base + query);
-    await click(950, 271);                                  // first to 21
-    await click(856, 336);                                  // PLAY
-    await sleep(1500);
-    let n = 0, lost = 0, cases = 0, single = 0, singleLogged = 0, rematchR = 0;
-    const act = async (order, gap, hold, wasd, rPresses) => {
+    let n = 0, lost = 0, cases = 0;
+    const act = async (order, gap, hold, wasd) => {
       if (wasd) { await key('W', true); await key('D', true); }
       for (const k of order) { await key(k, true); await sleep(gap); }
-      for (let p = 0; p < rPresses; p++) await tapR();
       for (let t = 0; t < hold; t += 33) { await sleep(33); if (t >= 500) for (const k of order) await key(k, true, true); }
       for (const k of (n % 2 ? order : [...order].reverse())) await key(k, false);
       if (wasd) { await key('W', false); await key('D', false); }
-      await sleep(rPresses === 1 ? 2300 : 250);             // a lone R must expire before the next case
+      await sleep(250);
       n++;
     };
-    const emit = (block, c, seg, got, result) => rows.push([version, block, c.order.join('+'), c.gap, c.hold, +c.wasd, c.r,
-      seg.before.instance, seg.after.instance, seg.before.score.join('-'), seg.after.score.join('-'), got.length, got.join(';'), result].join(','));
 
-    // 60 no-R cases in segments of 6, each segment inside ONE match that already has a score
+    // 60 cases in segments of 6, each segment inside ONE match on a freshly loaded page
     const matrix = [];
     for (const order of ORDERS) for (const [gap, hold] of [[0, 100], [8, 500], [16, 1000], [33, 3000], [130, 5000]])
-      for (const wasd of [false, true]) matrix.push({ order, gap, hold, wasd, r: 0 });
+      for (const wasd of [false, true]) matrix.push({ order, gap, hold, wasd });
     for (let s = 0; s < matrix.length; s += 6) {
-      const seg = { before: await freshScoredMatch() };
-      const logged = resets().length, done = [];
+      await boot(base + query);
+      await click(950, 271);                                // first to 21
+      await click(856, 336);                                // PLAY
+      await sleep(1500);
+      await click(640, 220);                                // one toss left to drop, so the CPU has a score to lose
+      await sleep(3500);
+      const logged = resets().length;
+      if (logged === 0) throw new Error('PLAY logged nothing: the match did not start');
+      const done = [];
       for (const c of matrix.slice(s, s + 6)) {
         const at = resets().length;
-        await act(c.order, c.gap, c.hold, c.wasd, 0);
+        await act(c.order, c.gap, c.hold, c.wasd);
         done.push({ c, got: resets().slice(at).map((l) => l.reset_reason) });
       }
-      seg.after = await probe();
-      const bad = resets().length !== logged || seg.after.instance !== seg.before.instance
-        || seg.after.score[0] < seg.before.score[0] || seg.after.score[1] < seg.before.score[1];
-      for (const d of done) { emit('no_R', d.c, seg, d.got, bad ? 'RESET' : 'no_reset_observed'); cases++; }
+      const bad = resets().length !== logged;
+      for (const { c, got } of done) {
+        rows.push([version, 'combo', c.order.join('+'), c.gap, c.hold, +c.wasd, got.length, got.join(';'), bad ? 'RESET' : 'no_reset_observed'].join(','));
+        cases++;
+      }
       lost += +bad;
-      console.log(`${version} segment ${s / 6 + 1}/10 score ${seg.before.score} -> ${seg.after.score} same_match=${seg.after.instance === seg.before.instance} lost=${bad}`);
-    }
-    // a lone R mid-match, with the combination held: must not restart
-    for (const order of ORDERS) {
-      const seg = { before: await freshScoredMatch() };
-      const armed = () => lines.filter((l) => l.reset_reason === 'key_R_unconfirmed').length;
-      const a0 = armed(), at = resets().length;
-      await act(order, 8, 300, false, 1);
-      singleLogged += +(armed() === a0 + 1);
-      seg.after = await probe();
-      const got = resets().slice(at).map((l) => l.reset_reason);
-      const bad = got.length > 0 || seg.after.instance !== seg.before.instance;
-      single += +bad;
-      emit('single_R', { order, gap: 8, hold: 300, wasd: false, r: 1 }, seg, got, bad ? 'RESET' : 'no_reset_observed');
-    }
-    // deliberate restarts still work: R twice ...
-    for (const order of ORDERS) {
-      const seg = { before: await freshScoredMatch() };
-      const at = resets().length;
-      await act(order, 8, 300, false, 2);
-      seg.after = await probe();
-      const got = resets().slice(at).map((l) => l.reset_reason);
-      const ok = got.join(';') === 'key_R' && seg.after.instance !== seg.before.instance;
-      rematchR += +ok;
-      emit('control_RR', { order, gap: 8, hold: 300, wasd: false, r: 2 }, seg, got, ok ? 'restarted' : 'FAIL');
+      console.log(`${version} segment ${s / 6 + 1}/10 lost=${bad}`);
     }
     writeFileSync(`${outDir}/log-${version}.jsonl`, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     const sample = resets().at(-1);
-    // ... and PLAY AGAIN on the end screen (first to 7, the CPU wins it while nobody returns)
+    // control: a deliberate rematch must be seen. PLAY AGAIN on the end screen (first to 7, the CPU wins it while nobody returns)
     await boot(base + query);
     await click(762, 271);                                  // first to 7
     await click(856, 336);
@@ -204,12 +157,11 @@ try {
     await sleep(800);
     const playAgain = resets().slice(at).map((l) => ({ reason: l.reset_reason, previous_score: l.previous_score }));
     const playAgainOk = playAgain.length === 1 && playAgain[0].reason === 'play_button' && Math.max(...playAgain[0].previous_score) >= 7;
-    const s = { version, url_query: query, no_R_cases: cases, segments_with_lost_match: lost,
-      single_R_restarts: `${single}/6`, single_R_logged: `${singleLogged}/6`, control_RR_restarted: `${rematchR}/6`, control_play_again: playAgain,
+    const s = { version, url_query: query, cases, segments_with_lost_match: lost, control_play_again: playAgain,
       control_play_again_ok: playAgainOk, release_export_stack_frames: sample?.stack_trace?.length };
     summary.push(s);
     console.log(JSON.stringify(s));
-    failed ||= lost > 0 || single > 0 || rematchR !== 6 || !playAgainOk;
+    failed ||= lost > 0 || !playAgainOk;
   }
   console.log('console errors:', errors.length, errors.slice(0, 3));
 } catch (e) {

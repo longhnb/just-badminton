@@ -7,13 +7,13 @@ extends SceneTree
 ## with keys where possible; "rally" hands the serve to the CPU and "point" calls Match.award().
 
 const ORDERS := [["Shift", "Q", "E"], ["Shift", "E", "Q"], ["Q", "Shift", "E"], ["Q", "E", "Shift"], ["E", "Shift", "Q"], ["E", "Q", "Shift"]]
-const CODES := {"Shift": KEY_SHIFT, "Q": KEY_Q, "E": KEY_E, "R": KEY_R, "W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Space": KEY_SPACE}
+const CODES := {"Shift": KEY_SHIFT, "Q": KEY_Q, "E": KEY_E, "W": KEY_W, "A": KEY_A, "S": KEY_S, "D": KEY_D, "Space": KEY_SPACE}
 const OFFSETS := [0, 1, 2, 4, 8, 16]
 const HOLDS := [0.1, 0.5, 1.0, 3.0, 5.0]
-const STATES := ["serve", "rally", "jump", "lunge", "recovery", "shot_pending", "contact", "point_awarded", "between_points"]
+const STATES := ["serve", "rally", "jump", "dive", "recovery", "shot_pending", "contact", "point_awarded", "between_points"]
 const SOAK_COMBOS := 200
 const SOAK_KEYS := ["Shift", "Q", "E", "Space", "W", "A", "S", "D", "LMB"]
-const HEADER := "block,fps,state,state_reached,press_order,offset_ticks,hold_s,release_order,echo,wasd,r_pressed," + \
+const HEADER := "block,fps,state,state_reached,press_order,offset_ticks,hold_s,release_order,echo,wasd," + \
 	"scene_instance_id,match_instance_before,match_instance_after,phase_before,phase_after,score_before,score_after,log_entries,reset,result\n"
 
 var game: Node
@@ -93,10 +93,12 @@ func until(cond: Callable, limit: int) -> bool:
 		await physics_frame
 	return cond.call()
 
-func _lunge() -> bool:
+func _dive() -> bool:
+	if not await _rally():       # no diving with the shuttle in hand
+		return false
 	_event("D", true)
 	_event("Shift", true)
-	var ok := await until(func(): return game.m.ath[0].steps.burst > 0, 30)
+	var ok := await until(func(): return game.m.ath[0].steps.dive > 0, 30)
 	_event("Shift", false)
 	_event("D", false)
 	return ok
@@ -118,12 +120,12 @@ func _setup(state: String) -> bool:
 			await ticks(30)
 			_event("Space", false)
 			return await until(func(): return not game.m.ath[0].grounded, 60)
-		"lunge":
-			return await _lunge()
+		"dive":
+			return await _dive()
 		"recovery":
-			if not await _lunge():
+			if not await _dive():
 				return false
-			return await until(func(): return game.m.ath[0].steps.burst == 0 and game.m.ath[0].steps.settle > 0, 60)
+			return await until(func(): return game.m.ath[0].steps.dive == 0 and game.m.ath[0].steps.down > 0, 60)
 		"shot_pending":
 			if not await _rally():
 				return false
@@ -150,16 +152,16 @@ func _phase() -> String:
 	return game.Match.Phase.keys()[game.m.phase]
 
 func _row(block: String, state: String, reached: bool, order: Array, offset: int, hold: float, release: Array, echo: bool, wasd: bool,
-		r: bool, ids: Array, phases: Array, before: Array, after: Array, entries: Array, reset: bool) -> void:
+		ids: Array, phases: Array, before: Array, after: Array, entries: Array, reset: bool) -> void:
 	rows.append(",".join([block, str(fps), state, str(reached).to_lower(), "+".join(order), str(offset),
-		str(hold), "+".join(release), str(int(echo)), str(int(wasd)), str(int(r)), str(game.get_instance_id()), str(ids[0]), str(ids[1]),
+		str(hold), "+".join(release), str(int(echo)), str(int(wasd)), str(game.get_instance_id()), str(ids[0]), str(ids[1]),
 		phases[0], phases[1], "%d-%d" % before, "%d-%d" % after, "+".join(entries), str(int(reset)), "RESET" if reset else "no_reset_observed"]))
 
 ## Lost match = a different Match object, a new match number, a score that went down, a new scene, or a log entry
 ## saying so. None of these may happen without a deliberate restart.
 func _lost(match_ref: Object, seq: int, scene_id: int, before: Array, entries: Array) -> bool:
 	return game.m != match_ref or game.match_seq != seq or game.get_instance_id() != scene_id or not game.is_inside_tree() \
-		or game.m.score[0] < before[0] or game.m.score[1] < before[1] or entries.any(func(x): return x != "key_R_unconfirmed")
+		or game.m.score[0] < before[0] or game.m.score[1] < before[1] or not entries.is_empty()
 
 func _case(block: String, order: Array, offset: int, hold: float, release: Array, echo: bool, wasd: bool, state: String, control := "") -> void:
 	game.start_play("matrix_setup")
@@ -184,13 +186,6 @@ func _case(block: String, order: Array, offset: int, hold: float, release: Array
 		if i > 0:
 			await ticks(offset)
 		_event(order[i], true)
-	if control == "R":
-		await ticks(4)
-		for press in 2:          # mid-match a restart takes R twice
-			_event("R", true)
-			await ticks(1)
-			_event("R", false)
-			await ticks(1)
 	for t in int(round(hold * 120.0)):
 		await physics_frame
 		if echo and t >= 6 and t % 4 == 0:
@@ -203,7 +198,7 @@ func _case(block: String, order: Array, offset: int, hold: float, release: Array
 		_event("W", false)
 		_event("D", false)
 	_mouse(MOUSE_BUTTON_LEFT, false)
-	if control == "play_again":          # the other legitimate rematch: the end screen's button
+	if control == "play_again":          # the legitimate rematch: the end screen's button
 		game.m.phase = game.Match.Phase.OVER
 		game._on_finished(0)
 		await ticks(4)
@@ -220,7 +215,7 @@ func _case(block: String, order: Array, offset: int, hold: float, release: Array
 	else:
 		resets += int(reset)
 		not_reached += int(not reached)
-	_row(block, state, reached, order, offset, hold, release, echo, wasd, control == "R", [id_before, game.m.get_instance_id()],
+	_row(block, state, reached, order, offset, hold, release, echo, wasd, [id_before, game.m.get_instance_id()],
 		[phase_before, _phase()], before, after, entries, reset)
 
 func _mouse_click(at: Vector2) -> void:
@@ -285,7 +280,7 @@ func _soak() -> void:
 	var entries := _log_reasons(logged)
 	lost = lost or _lost(match_ref, seq, scene_id, high, entries)
 	resets += int(lost)
-	_row("soak", "continuous_match", true, ["random"], 0, 0.0, ["random"], true, true, false, [match_ref.get_instance_id(), game.m.get_instance_id()],
+	_row("soak", "continuous_match", true, ["random"], 0, 0.0, ["random"], true, true, [match_ref.get_instance_id(), game.m.get_instance_id()],
 		["SERVE", _phase()], [0, 0], game.m.score.duplicate(), entries, lost)
 	print("soak fps=%d combos=%d final_score=%d-%d phase_ticks=%s log_entries=%d lost=%s" % [
 		fps, combos, game.m.score[0], game.m.score[1], JSON.stringify(seen), entries.size(), lost])
@@ -315,9 +310,8 @@ func _run() -> void:
 						if i % 3 == f:
 							await _case("B", order, OFFSETS[(i / 3) % 6], hold, release, echo, wasd, STATES[(i / 3) % 9])
 						i += 1
-	# controls: the same combo plus R must be seen as a reset
+	# controls: the same combo plus PLAY AGAIN must be seen as a reset
 	for order in ORDERS:
-		await _case("control_R", order, 1, 0.5, order, false, false, "serve", "R")
 		await _case("control_play_again", order, 1, 0.5, order, false, false, "serve", "play_again")
 	await _soak()
 	var out := FileAccess.open(csv, FileAccess.WRITE)

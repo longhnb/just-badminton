@@ -9,13 +9,23 @@ const K := Court.K
 const H := Flight.DT
 
 # --- body (local metres). Shoulder height is the existing chibi's, so the approved art is untouched.
-const LUNGE_GRACE := 8          # ticks (67 ms) a Shift pressed with no direction waits for one
 const SHOULDER_Y := 0.95        # == Athlete.SHOULDER_Y (asserted in tests/sim.gd; no preload: cycle)
 const NATURAL_REACH := 1.12      # shoulder -> racket centre without leaning (reference model value)
 const REACH_MAX := 1.18          # after the lean below (reference model value)
 const REACH_MIN := 0.145
 const LEAN := 0.125
-const LEAN_LUNGE := 0.21
+
+# --- dive save (Shift): fly, lie on the floor, get up
+const DIVE_GRACE := 8          # ticks (67 ms) a Shift pressed with no direction waits for one
+const DIVE_TICKS := 48         # 0.40 s in the air
+const DOWN_TICKS := 60         # 0.50 s on the floor, cannot hit
+const GETUP_TICKS := 26        # 0.22 s at about half speed
+const DIVE_SPEED := 8.2        # m/s at take-off
+const DIVE_DRAG := 9.0         # m/s^2 while flying
+const SLIDE_BRAKE := 22.0      # m/s^2 once on the floor
+const DIVE_STRETCH := 0.55     # the flying shoulder is this far ahead of the feet, along the dive
+const DIVE_SHOULDER_Y := 0.45  # and this high
+const DIVE_NET_GAP := 1.1      # a dive at the net stops its feet this far short, so the head does not go through
 
 # --- court
 const NET_ZONE := 1.65 * K       # "near the net": contact within this of the tape
