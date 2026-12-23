@@ -3,7 +3,7 @@ extends RefCounted
 ## the shot solver, the AI and the tests, so a shot always lands where the solver said.
 const DT := 1.0 / 120.0
 const G := 9.81
-const DRAG := 0.16      # quadratic drag, m^-1 (terminal speed ~7.8 m/s)
+const DRAG := 0.12      # quadratic drag, m^-1 (terminal speed ~9 m/s); tuned for the 1.2x court
 const NET_H := 1.55
 const CURVE_ACCEL := 3.6  # m/s^2 of sideways push at curve = 1
 

@@ -2,12 +2,14 @@ extends RefCounted
 ## Rules + rally state machine. Deterministic: same Commands in -> same match out.
 const Flight = preload("res://src/flight.gd")
 const Athlete = preload("res://src/athlete.gd")
+const Court = preload("res://src/court.gd")
+const Shots = preload("res://src/shots.gd")
 const DT := Flight.DT
 
-const HALF_W := 2.59     # singles side line
-const HALF_L := 6.7      # baseline
-const SHORT := 1.98      # short service line
-const POST_X := 3.05
+const HALF_W := Court.HALF_W     # singles side line
+const HALF_L := Court.HALF_L     # baseline
+const SHORT := Court.SHORT       # short service line
+const POST_X := Court.POST_X
 
 enum Phase { SERVE, TOSS, RALLY, POINT, OVER }
 
@@ -48,7 +50,7 @@ func _init(points_to_win: int = 21, first_server: int = 0) -> void:
 	reset_serve()
 
 func lane_x(i: int) -> float:
-	return 1.3 * ath[i].side * (1.0 if score[i] % 2 == 0 else -1.0)
+	return Court.LANE * ath[i].side * (1.0 if score[i] % 2 == 0 else -1.0)
 
 func reset_serve() -> void:
 	phase = Phase.SERVE
@@ -68,10 +70,10 @@ func reset_serve() -> void:
 		ath[i].stamina = maxf(0.6, keep[i])
 	s = ath[server]
 	r = ath[1 - server]
-	s.pos = Vector3(lane_x(server), 0.0, 3.4 * s.side)
+	s.pos = Vector3(lane_x(server), 0.0, Court.SERVE_Z * s.side)
 	r.pos = Vector3(-s.pos.x, 0.0, -s.pos.z)
-	s.aim = Vector3(-s.pos.x, 0, -s.side * 4.0)
-	r.aim = Vector3(r.pos.x, 0, -r.side * 4.0)
+	s.aim = Vector3(-s.pos.x, 0, -s.side * 5.0)
+	r.aim = Vector3(r.pos.x, 0, -r.side * 5.0)
 	serve_target_sign = -signf(s.pos.x)
 	shuttle = hand_of(server)
 
@@ -83,12 +85,12 @@ func bounds_for(i: int) -> Rect2:
 	var a: Athlete = ath[i]
 	if phase == Phase.SERVE or phase == Phase.TOSS:
 		if i == server:
-			var x0 := 0.15 if lane_x(i) > 0 else -2.5
-			return Rect2(x0, 2.2, 2.35, 4.3)
+			var x0 := 0.18 if lane_x(i) > 0 else -3.0
+			return Rect2(x0, 2.2 * Court.K, 2.82, 4.3 * Court.K)
 		else:
-			var x0 := 0.15 if a.pos.x > 0 else -2.5
-			return Rect2(x0, 0.7, 2.35, 6.0)
-	return Rect2(-3.5, 0.45, 7.0, 7.3)
+			var x0 := 0.18 if a.pos.x > 0 else -3.0
+			return Rect2(x0, 0.7 * Court.K, 2.82, 6.0 * Court.K)
+	return Court.rally_bounds()
 
 func in_reach(i: int) -> bool:
 	var a: Athlete = ath[i]
@@ -101,96 +103,83 @@ func can_hit(i: int) -> bool:
 		return i == server
 	return phase == Phase.RALLY and last_hitter != i
 
-## Shot family from the situation + keys held at contact (shared with the AI).
-func select_kind(i: int, c: float, key: Vector2, serving: bool) -> String:
+## Everything `Shots.select` needs, read from the live match (the AI passes a predicted shuttle).
+func shot_ctx(i: int, c: float, key: Vector2, serving: bool, sh: Vector3, v: Vector3) -> Dictionary:
 	var a: Athlete = ath[i]
-	var rel := shuttle - a.pos
-	var fwd := -key.y * a.side
-	if serving:
-		return "serve_long" if c > 0.5 else "serve_short"
-	if a.is_diving() or a.is_lying():
-		return "lift"
-	var airborne := a.pos.y > 0.25
-	if c < 0.14:
-		return "net" if (shuttle.y < 1.25 or absf(shuttle.z) < 1.4) else "drop"
-	if shuttle.y < 1.05:
-		return "net" if fwd < 0.0 else "lift"
-	if airborne and shuttle.y > 1.75 and rel.z * a.side < 0.15:
-		return "drop" if fwd < 0.0 else "smash"
-	if fwd < 0.0:
-		return "drop"
-	if fwd > 0.0:
-		return "drive"
-	return "clear"
+	var rel := sh - a.pos
+	return {
+		"c": c, "fwd": -key.y * a.side, "lat": key.x, "h": sh.y, "dn": absf(sh.z),
+		"airborne": a.pos.y > 0.25, "serving": serving, "down": a.is_diving() or a.is_lying(),
+		"incoming_fast": v.length() > Shots.FAST_INCOMING and v.y < -1.5 and v.z * a.side > 0.0,
+		"behind": rel.z * a.side > 0.15, "stroke": Shots.stroke_of(rel, a.side),
+	}
+
+func select_kind(i: int, c: float, key: Vector2, serving: bool) -> String:
+	return Shots.select(shot_ctx(i, c, key, serving, shuttle, vel))
 
 func quality_of(i: int) -> float:
 	var a: Athlete = ath[i]
 	var rel := shuttle - a.pos
-	var ideal := Vector3(0.22 * a.side, Athlete.SHOULDER_Y + 0.28, -0.5 * a.side)
-	var err := (rel - ideal).length()
-	var q := 1.0 - 0.55 * smoothstep(0.35, 1.35, err)
+	var err := (shuttle - a.strike_point()).length()
+	var q := 1.0 - 0.5 * smoothstep(0.5, 1.75, err)
 	if -rel.z * a.side < -0.1:
-		q -= 0.25
+		q -= 0.2
 	if a.pos.y > 0.25:
-		q -= 0.2 * clampf(absf(a.vel.y) / 4.5, 0.0, 1.0)
-	return clampf(q, 0.3, 1.0)
+		q -= 0.15 * clampf(absf(a.vel.y) / 4.5, 0.0, 1.0)
+	if Shots.stroke_of(rel, a.side) == "back":
+		q -= 0.06
+	return clampf(q, 0.35, 1.0)
 
-func launch_for(i: int, kind: String, c: float, q: float, tgt: Vector3, fwd: float) -> Dictionary:
-	var p := shuttle
-	var r := {}
-	match kind:
-		"smash":
-			var sp := lerpf(22.0, 46.0, c) * lerpf(0.78, 1.0, q) * (1.1 if fwd > 0.0 else 1.0)
-			r = Flight.solve_flat(p, tgt, sp)
-			if r.ok:
-				return {"kind": "smash", "v": r.v, "speed": sp}
-			return launch_for(i, "drive", c, q, tgt, fwd)
-		"drive":
-			var sp := lerpf(16.0, 28.0, c) * lerpf(0.85, 1.0, q)
-			r = Flight.solve_flat(p, tgt, sp)
-			if r.ok:
-				return {"kind": "drive", "v": r.v, "speed": sp}
-			return launch_for(i, "clear", c, q, tgt, fwd)
-		"clear":
-			r = Flight.solve_lob(p, tgt, lerpf(62.0, 38.0, c), 27.0)
-		"lift":
-			r = Flight.solve_lob(p, tgt, lerpf(68.0, 52.0, c), 27.0)
-		"drop":
-			r = Flight.solve_lob(p, tgt, lerpf(42.0, 24.0, c), 14.0)
-		"net":
-			r = Flight.solve_lob(p, tgt, 52.0, 8.0)
-		"serve_short":
-			r = Flight.solve_lob(p, tgt, 32.0, 14.0)
-		"serve_long":
-			r = Flight.solve_lob(p, tgt, lerpf(66.0, 50.0, clampf((c - 0.5) * 2.0, 0.0, 1.0)), 24.0)
-	return {"kind": kind, "v": r.v, "speed": r.speed}
+## The shot the player would play right now with the charge/keys given: kind, label and the
+## resolved landing point. Used for the live reticle and by do_contact itself.
+func plan_shot(i: int, c: float, key: Vector2, cursor: Vector3) -> Dictionary:
+	var a: Athlete = ath[i]
+	var serving := phase == Phase.TOSS or (phase == Phase.SERVE and i == server)
+	var ctx := shot_ctx(i, c, key, serving, shuttle, vel)
+	var kind := Shots.select(ctx)
+	var tgt: Vector3
+	if serving:
+		tgt = Shots.resolve_serve(kind, cursor, a.side, serve_target_sign)
+	else:
+		tgt = Shots.resolve_target(kind, cursor, a.side)
+	return {"kind": kind, "tgt": tgt, "stroke": ctx.stroke, "label": Shots.label_of(kind, ctx.stroke, ctx.airborne), "ctx": ctx}
 
 func do_contact(i: int) -> void:
 	var a: Athlete = ath[i]
-	var side := a.side
-	var rel := shuttle - a.pos
 	var c := a.swing_power
 	var key := a.cmd_key
-	var fwd := -key.y * side
 	var serving := phase == Phase.TOSS
-	var kind := select_kind(i, c, key, serving)
+	var pl := plan_shot(i, c, key, a.aim)
+	var kind: String = pl.kind
 	var q := 1.0 if serving else quality_of(i)
-	var tgt := a.aim
-	tgt.y = 0.0
-	var bad := 1.0 - q
-	var deep := kind in ["clear", "lift", "drive", "smash"]
-	tgt.z += side * bad * (2.2 if deep else 0.7)
-	tgt.x += signf(rel.x - 0.22 * side) * bad * 0.9
-	var res := launch_for(i, kind, c, q, tgt, fwd)
+	var inp := {"cursor": a.aim, "side": a.side, "c": c, "q": q, "stroke": pl.stroke, "airborne": pl.ctx.airborne,
+		"serving": serving, "serve_sign": serve_target_sign, "rel_x": shuttle.x - a.pos.x - 0.22 * a.side + 0.001, "shift": Vector3.ZERO}
+	curve = 0.0
+	if kind == "slice":
+		curve = (1.0 if key.x >= 0.0 else -1.0) * 0.9
+	elif kind in ["clear", "drive", "serve_long"] and absf(key.x) > 0.0:
+		curve = clampf(key.x, -1.0, 1.0) * 0.5
+	var res := Shots.shoot(kind, shuttle, inp)
+	if curve != 0.0 and res.kind == kind:
+		# curl is for show and deception: aim so the curved flight still lands on the target
+		var want: Vector3 = res.tgt
+		var shift := Vector3.ZERO
+		for _n in 3:
+			var land: Vector3 = Flight.landing(shuttle, res.v, curve).pos
+			shift += Vector3(want.x - land.x, 0.0, want.z - land.z)
+			shift.x = clampf(shift.x, -4.0, 4.0)
+			inp.shift = shift
+			res = Shots.shoot(kind, shuttle, inp)
+	elif res.kind != kind:
+		curve = 0.0
 	kind = res.kind
 	vel = res.v
-	curve = 0.0
-	if kind in ["smash", "clear", "drive", "serve_long"]:
-		curve = clampf(key.x, -1.0, 1.0) * 0.9
 	a.swing_hit = true
 	a.contact_pos = shuttle
 	a.last_kind = kind
 	a.last_quality = q
+	a.last_stroke = pl.stroke
+	a.last_label = Shots.label_of(kind, pl.stroke, pl.ctx.airborne)
 	serve_active = serving
 	phase = Phase.RALLY
 	last_hitter = i
@@ -199,9 +188,9 @@ func do_contact(i: int) -> void:
 	longest = maxi(longest, rally)
 	prev_d = [INF, INF]
 	ath[1 - i].split = 0.16
-	if kind == "smash":
+	if kind in ["smash", "slice"] or (kind == "half_smash" and pl.ctx.airborne):
 		stats.smash[i] += 1
-		if q > 0.75:
+		if kind == "smash" and q > 0.75:
 			hitstop = 0.05
 	emit_signal("hit", i, kind, vel.length(), q, shuttle)
 
@@ -275,7 +264,7 @@ func _play(_cmds: Array) -> void:
 	for i in 2:
 		var a: Athlete = ath[i]
 		if a.swinging and not a.swing_hit and a.swing_t <= Athlete.SWING_WINDOW and pending.is_empty():
-			var d := shuttle.distance_to(a.shoulder())
+			var d := shuttle.distance_to(a.strike_point())
 			var closing: bool = d > prev_d[i]
 			if a.swing_t <= Athlete.DT * 1.5:
 				prev_d[i] = INF

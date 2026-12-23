@@ -125,3 +125,20 @@ Bản web xuất thành công và nạp được menu trong Chrome headless (Web
 - Chưa có online, 2P, đánh đôi, gamepad, cảm ứng, tùy biến nhân vật, replay, practice drills.
 - Chuyển động còn thủ tục đơn giản: chưa có chuyển chân cắt kéo, tư thế trái tay, v.v. Ảnh chân dung tay/vợt khi vung cần quay clip chậm để chốt.
 - Stamina/AI/camera là phỏng theo mô tả guide, chưa đối chiếu từng khung với game gốc.
+
+
+## 7. Vòng 5 — chỉnh gameplay (tự đánh giá sau khi chơi thử)
+
+**Vấn đề người chơi báo:** chạy quá nhanh, sân nhỏ, Easy không ăn nổi 1 điểm, muốn đánh qua lưới phải rê chuột sang nửa sân đối phương, thiếu nhiều loại cú.
+
+| Nguyên nhân gốc | Sửa |
+|---|---|
+| Điểm ngắm (chuột chiếu xuống sàn) dùng **nguyên văn** làm điểm rơi → chuột ở sân mình/ngoài sân = `OWN SIDE`/`OUT`/`NET` | `Shots.resolve_target`: chuột chỉ chọn **cạnh** và **độ sâu trong vùng tự nhiên của cú** (clear luôn sâu, drop luôn ngắn, smash theo chuột). Mọi cú luôn qua lưới và rơi trong sân đối phương (test 3072 cú, 0 lỗi). Giao cầu tự ép vào đúng ô chéo. Vòng ngắm hiện điểm **đã resolve** + tên cú |
+| Sân so với nhân vật chibi quá nhỏ, chạy nhanh (4.3 / 7.0 m/s, gia tốc 46) | `src/court.gd` một nguồn hằng số, K = 1.2 (sân đơn 6.2 × 16.1 m); đi 3.7 / chạy 5.9 m/s, gia tốc 34/46; lực cản cầu 0.16 → 0.12 để clear vẫn tới cuối sân; camera lùi/cao hơn một chút |
+| Điểm chạm tính theo khoảng cách tới **vai** → mọi cú đều rơi vào "cầu thấp" (lift) | Chạm tại điểm **đánh lý tưởng** (trước người, trên vai ~0.28 m) – cùng điểm dùng tính chất lượng |
+| Thời gian chạm quá hẹp (0.15 s), chất lượng phạt nặng | Cửa sổ 0.2 s, tầm với 1.5 m, phạt mềm hơn, sai số đích bị chặn (không biến thành điểm tặng) |
+| AI Easy gần như Medium, đánh góc biên, nhảy smash | Easy: phản ứng 0.55 s, chạy 68% tốc độ, không sprint/lao/nhảy, chỉ clear/lift (+12% bỏ nhỏ), sai số lớn. AI dùng đúng bộ chọn cú `Shots.select` như người chơi (chọn cú rồi tìm lực + phím cho ra cú đó) |
+
+**Bảng cú đánh** (`src/shots.gd`, thuần hàm, có test): giao ngắn/cao · smash (đứng = ×0.88, nhảy = ×1.1) · half smash · slice (chém, cầu cong nhưng **vẫn rơi đúng điểm** nhờ bù quỹ đạo) · kill (vồ) · drive · push (đẩy) · clear · lift · drop · net · block. Thuận tay / trái tay / choàng đầu suy ra từ vị trí cầu so với người (trái tay: lực ×0.86, không smash trọn lực). Mỗi cú có chuỗi dự phòng (smash→drive→clear, net→drop→clear, …) nên cú không thể qua lưới sẽ tự đổi sang cú khả thi thay vì ăn lỗi lưới.
+
+**Hiệu chuẩn độ khó** bằng bot "novice" (AI giả người chơi bình thường; không phải người thật): thắng Easy ~95% số điểm, Medium ~53%, Hard ~38% (6 trận tới 21 mỗi cặp). Đây là **cận trên** của người chơi thật vì bot không bị lỗi chuột/thời điểm; hằng số trong `LEVELS` (`src/ai.gd`) cần chỉnh theo người chơi thật.

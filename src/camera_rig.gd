@@ -3,12 +3,12 @@ extends Camera3D
 ## looking down ~35 degrees so the whole half-court (and the shuttle) stays in view.
 const Match = preload("res://src/match_sim.gd")
 
-const HEIGHT := 5.6
-const BACK := 5.6
-const AHEAD := 4.8
+const HEIGHT := 6.2
+const BACK := 6.1
+const AHEAD := 5.6
 const BASE_FOV := 60.0
 
-var focus := Vector3(0, 0, 3.4)
+var focus := Vector3(0, 0, 4.1)
 var shake := 0.0
 var fov_kick := 0.0
 ## Dev/capture override: [x, y, z, look_x, look_y, look_z, fov]
@@ -46,10 +46,10 @@ func follow(m: Match, dt: float) -> void:
 	# lift the gaze toward a high shuttle so clears stay on screen
 	var s := m.shuttle
 	var lift := clampf((s.y - 2.8) / 6.0, 0.0, 1.0)
-	look.y += lift * 3.2
+	look.y += lift * 4.6
 	# a low shuttle near/behind the player tilts the view down toward it
 	if s.z > h.pos.z - 0.5 and s.y < 2.2 and m.phase != Match.Phase.SERVE:
 		var near_k := clampf((s.z - (h.pos.z - 0.5)) / 2.5, 0.0, 1.0) * 0.55
 		look = look.lerp(s, near_k)
 	look_at(look, Vector3.UP)
-	fov = BASE_FOV + fov_kick + lift * 6.0
+	fov = BASE_FOV + fov_kick + lift * 8.0

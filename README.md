@@ -12,15 +12,35 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 |---|---|
 | Di chuyển | `W A S D` hoặc mũi tên |
 | Nước rút (tốn stamina) | `Shift` / `Ctrl` hoặc **nhấn đôi W** |
-| **Ngắm** | Di chuột: vòng hồng trên sân = điểm cầu sẽ rơi (cầu cong/lệch chất lượng sẽ lệch khỏi vòng) |
-| **Đánh** | **Giữ chuột trái** để tích lực, **thả** để vung. Tap nhanh = bỏ nhỏ / gài lưới |
+| **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
+| **Đánh** | **Giữ chuột trái** để tích lực, **thả** để vung: tap = bỏ nhỏ/gài lưới · giữ ngắn = phông (clear/lift) · giữa = đập nửa lực · đầy = **smash** |
 | Nhảy | Giữ `Space` (vòng xanh dưới chân đầy dần), thả để nhảy. Thả khi vòng **nhấp nháy trắng** = **BAM jump** (siêu cao, hết stamina) |
-| Smash | Nhảy lên, cầu ở cao và trước vai, thả chuột gần **đỉnh nhảy** |
-| Đổi kiểu cú (giữ lúc chạm) | `W` power/drive · `S` bỏ nhỏ/gài lưới · `A` `D` cầu cong |
+| Smash | Cầu ở cao và trước vai; nhảy (`Space`) rồi thả chuột gần **đỉnh nhảy** = jump smash (mạnh hơn đứng đập) |
+| Đổi kiểu cú (giữ lúc chạm) | `W` tấn công (drive, đẩy, vồ) · `S` mềm (bỏ nhỏ, gài lưới, chặn) · `A` `D` chém cầu tạo xoáy |
 | Lao người | Chuột phải hoặc `Q` (nằm 0.5 s sau đó) |
 | Giao cầu | Click = tung, click lần nữa = đánh. Tap = giao ngắn, giữ = giao cao sâu. Ngắm vào ô chéo (vòng xanh = hợp lệ, đỏ = lỗi) |
 | Bảng thống kê | giữ `Tab` |
 | Tạm dừng / chơi lại | `P` hoặc `Esc` / `R` |
+
+### Các cú đánh
+
+Cú được chọn từ **độ cao cầu, khoảng cách tới lưới, lực tích, phím WASD** và cầu đang ở bên nào người (thuận tay / trái tay / choàng đầu – tự động, nhân vật đổi tư thế vợt):
+
+| Cú | Khi nào |
+|---|---|
+| Giao ngắn / giao cao | Tap / giữ khi giao |
+| Smash, **jump smash** | Cầu cao (≥ 1.85 m) trước người, lực đầy (đang nhảy = mạnh hơn) |
+| Đập nửa lực (half smash) | Cầu cao, lực giữa |
+| Chém cầu (slice) | Cầu cao + `A`/`D` |
+| Clear / phông cao (lob) | Cầu ở tầm ngực–đầu, lực nhẹ–vừa |
+| Lift | Cầu thấp (dưới ~1 m), đánh sâu về cuối sân |
+| Bỏ nhỏ (drop) | Tap hoặc `S` khi cầu cao/ngang |
+| Gài lưới (net shot) | Tap/`S` khi cầu thấp sát lưới |
+| Drive | `W` khi cầu ngang vai, đánh phẳng nhanh |
+| Đẩy (push) | `W` khi cầu thấp ở gần lưới, đẩy phẳng về cuối sân |
+| Vồ (kill) | Cầu ở trên mép lưới, đứng sát lưới, giữ chuột (không tap, không `S`) |
+| Chặn / đỡ đập (block) | Khi đối phương smash/drive nhanh: tap = chặn ngắn, giữ đầy = lift cứu cầu |
+| Backhand / choàng đầu | Tự động theo vị trí cầu so với người; lực thấp hơn chút (backhand không smash trọn lực) |
 
 Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30) và sân; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
 
@@ -29,7 +49,7 @@ Vòng quanh cầu khi cầu trong tầm vợt: **trắng** = chạm được, **
 ## Kiểm thử
 
 ```sh
-godot --headless --path . --script tests/verify.gd     # 55 kiểm tra, exit code 1 nếu lỗi
+godot --headless --path . --script tests/verify.gd     # ~100 kiểm tra (gồm 3072 cú đánh thử mọi chuột/lực/phím), exit code 1 nếu lỗi
 ```
 
 Chụp hình có điều khiển (ổn định, không phụ thuộc cửa sổ):
@@ -65,7 +85,7 @@ docs/reference-videos/  video gameplay tham chiếu (git bỏ qua, ~900 MB)
 
 ## Giới hạn đã biết
 
-Chưa có online / 2P / đánh đôi / gamepad / cảm ứng. Cảm giác điều khiển, độ khó AI và các hằng số vật lý **cần người chơi thật chỉnh lại**; âm thanh và FPS trên web/mobile chưa được kiểm. Danh sách đầy đủ: [docs/JV-ANALYSIS.md](docs/JV-ANALYSIS.md) mục 6.
+Chưa có online / 2P / đánh đôi / gamepad / cảm ứng. Cảm giác điều khiển, độ khó AI và các hằng số vật lý (tốc độ chạy, kích thước sân `src/court.gd`, độ khó `src/ai.gd`) **cần người chơi thật chỉnh lại**; âm thanh và FPS trên web/mobile chưa được kiểm. Danh sách đầy đủ: [docs/JV-ANALYSIS.md](docs/JV-ANALYSIS.md) mục 6.
 
 ## Sân đấu
 

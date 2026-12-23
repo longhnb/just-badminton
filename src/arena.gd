@@ -4,6 +4,7 @@ extends Node3D
 ##            red panel + double doors, tiered stands full of flat colourful chibi spectators.
 ##  "arena" = "Nationals" arena: cyan apron, orange court, green ad boards, dark stands with confetti.
 const T = preload("res://src/toon.gd")
+const Court = preload("res://src/court.gd")
 
 const FLOOR_SHADER := """
 shader_type spatial;
@@ -111,16 +112,17 @@ func _slab(col: Color, y: float, w: float, l: float, thick := 0.008) -> void:
 	T.box(self, col, Vector3(0, y, 0), Vector3(w, thick, l))
 
 func _lines(col: Color, y := 0.016) -> void:
-	for z in [-6.7, -5.94, -1.98, 1.98, 5.94, 6.7]:
-		T.box(self, col, Vector3(0, y, z), Vector3(6.14, 0.006, 0.05))
-	for x in [-3.05, -2.59, 2.59, 3.05]:
-		T.box(self, col, Vector3(x, y, 0), Vector3(0.05, 0.006, 13.4))
+	var back := Court.HALF_L - 0.76 * Court.K       # back service line (doubles long service)
+	for z in [-Court.HALF_L, -back, -Court.SHORT, Court.SHORT, back, Court.HALF_L]:
+		T.box(self, col, Vector3(0, y, z), Vector3(Court.POST_X * 2.0 + 0.04, 0.006, 0.05))
+	for x in [-Court.POST_X, -Court.HALF_W, Court.HALF_W, Court.POST_X]:
+		T.box(self, col, Vector3(x, y, 0), Vector3(0.05, 0.006, Court.HALF_L * 2.0))
 	for sd in [-1, 1]:
-		T.box(self, col, Vector3(0, y, sd * 4.34), Vector3(0.05, 0.006, 4.72))
+		T.box(self, col, Vector3(0, y, sd * (Court.SHORT + Court.HALF_L) * 0.5), Vector3(0.05, 0.006, Court.HALF_L - Court.SHORT))
 
 func _post(post_col: Color, pad: bool) -> void:
 	for sx in [-1, 1]:
-		var x: float = 3.1 * sx
+		var x: float = (Court.POST_X + 0.05) * sx
 		T.cyl(self, post_col, Vector3(x, 0.8, 0), 0.05, 1.6, true)
 		T.cyl(self, post_col.darkened(0.25), Vector3(x, 0.04, 0), 0.2, 0.08, true)
 		if pad:
@@ -138,7 +140,7 @@ func _net() -> void:
 	nm.shader = shader
 	var net := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	qm.size = Vector2(6.2, 0.74)
+	qm.size = Vector2(Court.NET_LEN, 0.74)
 	net.mesh = qm
 	net.material_override = nm
 	net.position = Vector3(0, 1.17, 0)
@@ -148,7 +150,7 @@ func _net() -> void:
 	for yy in [1.57, 0.8]:
 		var tape := MeshInstance3D.new()
 		var tq := QuadMesh.new()
-		tq.size = Vector2(6.2, 0.07 if yy > 1.0 else 0.05)
+		tq.size = Vector2(Court.NET_LEN, 0.07 if yy > 1.0 else 0.05)
 		tape.mesh = tq
 		var tm := ShaderMaterial.new()
 		tm.shader = tsh
@@ -320,10 +322,10 @@ func _build_gym() -> void:
 	_floor(Color(0.96, 0.74, 0.52))
 	var pink := Color("f2748f")
 	# pink apron ring around the wooden playing floor (a thick frame of four bars)
-	var iw := 13.4
-	var il := 21.0
-	var ow := 17.6
-	var ol := 26.0
+	var iw := Court.POST_X * 2.0 + 7.4
+	var il := Court.HALF_L * 2.0 + 5.2
+	var ow := iw + 4.2
+	var ol := il + 4.4
 	var bar_w := (ow - iw) * 0.5
 	var bar_l := (ol - il) * 0.5
 	T.box(self, pink, Vector3(-(iw * 0.5 + bar_w * 0.5), 0.006, 0), Vector3(bar_w, 0.012, ol))
@@ -364,9 +366,8 @@ func _build_gym() -> void:
 func _build_arena() -> void:
 	_floor(Color(0.2, 0.78, 0.84))
 	T.box(self, Color("34cdd9"), Vector3(0, 0.003, 0), Vector3(90, 0.004, 90))
-	_slab(Color("fb9a3b"), 0.006, 6.5, 13.8, 0.012)
-	_slab(Color("fb9a3b"), 0.007, 6.5, 13.8, 0.012)
-	T.box(self, Color("f58a2a"), Vector3(0, 0.01, 0), Vector3(6.1, 0.008, 13.4))
+	_slab(Color("fb9a3b"), 0.006, Court.POST_X * 2.0 + 0.4, Court.HALF_L * 2.0 + 0.4, 0.012)
+	T.box(self, Color("f58a2a"), Vector3(0, 0.01, 0), Vector3(Court.POST_X * 2.0, 0.008, Court.HALF_L * 2.0))
 	_lines(Color("fffaf0"), 0.02)
 	var dark := Color("14161c")
 	T.box(self, dark, Vector3(0, 8, -22), Vector3(90, 16, 0.5))

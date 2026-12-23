@@ -4,6 +4,7 @@ extends Node3D
 ## racket head can be placed exactly on the shuttle at the contact tick.
 const T = preload("res://src/toon.gd")
 const Athlete = preload("res://src/athlete.gd")
+const Shots = preload("res://src/shots.gd")
 
 const SHOULDER_L := Vector3(0.22, 0.93, 0.0)
 const RACKET_LEN := 0.52
@@ -193,7 +194,7 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	var wob := 0.0
 	if a.swinging:
 		wob = sin(clampf(a.swing_t / Athlete.SWING_TOTAL, 0, 1) * PI) * 0.25
-	tilt.rotation.y = -wob * (1.0 if s > 0 else 1.0) * 0.6 * (a.swing_power * 0.7 + 0.3)
+	tilt.rotation.y = -wob * (-1.0 if a.last_stroke == "back" and a.swinging else 1.0) * 0.6 * (a.swing_power * 0.7 + 0.3)
 
 	# ---- legs / feet (local space of yawn): thigh blob -> knee -> shin -> big flat shoe
 	for k in 2:
@@ -223,6 +224,8 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 		shoes[k].rotation.y = side_k * 0.1
 
 	# ---- arms: floating mittens
+	# stroke: forehand / backhand / around-the-head, from where the shuttle is (or was struck)
+	var stroke: String = a.last_stroke if (a.swinging and a.swing_hit) else Shots.stroke_of(shuttle - a.pos, s)
 	var sh_r := tilt.transform * SHOULDER_L
 	var sh_l := tilt.transform * Vector3(-SHOULDER_L.x, SHOULDER_L.y, 0)
 	var ready_dir := Vector3(0.35, 1.0, -0.38).normalized()
@@ -244,9 +247,9 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	if a.swing_charging:
 		var c := a.swing_charge
 		# cock the racket back behind the head; free hand points at the shuttle
-		var cock := sh_r + Vector3(0.1, 0.34, 0.22)
+		var cock := sh_r + _cock_offset(stroke)
 		hand_pos = hand_pos.lerp(cock, 0.35 + 0.65 * c)
-		racket_dir = ready_dir.lerp(Vector3(0.2, 0.2, 1.0).normalized(), 0.4 + 0.6 * c).normalized()
+		racket_dir = ready_dir.lerp(_cock_dir(stroke), 0.4 + 0.6 * c).normalized()
 		var tgt_l := yawn.to_local(shuttle)
 		lhand = sh_l + (tgt_l - sh_l).normalized() * 0.42
 	if a.swinging or (a.is_diving() and a.swing_t > 0.0):
@@ -255,8 +258,8 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 			var ls := yawn.to_local(shuttle)
 			if ls.distance_to(sh_r) < 1.4:
 				local_target = ls
-		var cock_head := sh_r + Vector3(0.1, 0.34, 0.22) + Vector3(0.2, 0.2, 1.0).normalized() * RACKET_LEN
-		var finish := sh_r + Vector3(-0.55, -0.15, -0.55)
+		var cock_head := sh_r + _cock_offset(stroke) + _cock_dir(stroke) * RACKET_LEN
+		var finish := sh_r + _finish_offset(stroke)
 		var head_pos := local_target
 		var t := a.swing_t
 		if t < Athlete.SWING_FWD:
@@ -292,6 +295,25 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	shadow.scale = Vector3(1.25, 1.0, 0.95) * sh_scale
 	if a.is_diving() or a.is_lying():
 		shadow.scale = Vector3(1.0, 1.0, 1.9)
+
+## Racket cock-back pose per stroke, in body space (forward is -z, +x is the racket side).
+static func _cock_offset(stroke: String) -> Vector3:
+	match stroke:
+		"back": return Vector3(-0.28, 0.02, -0.12)     # across the chest
+		"head": return Vector3(-0.3, 0.46, 0.08)       # over the far shoulder
+	return Vector3(0.1, 0.34, 0.22)
+
+static func _cock_dir(stroke: String) -> Vector3:
+	match stroke:
+		"back": return Vector3(-0.75, 0.15, 0.45).normalized()
+		"head": return Vector3(-0.45, 0.75, 0.5).normalized()
+	return Vector3(0.2, 0.2, 1.0).normalized()
+
+static func _finish_offset(stroke: String) -> Vector3:
+	match stroke:
+		"back": return Vector3(-0.78, 0.12, -0.62)     # follow-through stays on the backhand side
+		"head": return Vector3(0.45, -0.3, -0.5)
+	return Vector3(-0.55, -0.15, -0.55)
 
 func step_body_y(step_bob: float, idle: float) -> float:
 	return step_bob + idle

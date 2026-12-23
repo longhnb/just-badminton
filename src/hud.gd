@@ -227,7 +227,7 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  move        Shift / double-tap W  sprint (uses stamina)\nSPACE  hold to charge the jump (release as the ring flashes = BAM jump)\nMOUSE  aim the shot on the court     LEFT CLICK  hold = charge, release = swing\nW  power / drive     S  drop / net shot     A D  curve the shuttle\nRIGHT CLICK or Q  dive for it     SERVE: click to toss, click again to hit\nTab  stats     P  pause     R  restart"
+	var help := "WASD  move     Shift  sprint     SPACE  hold = jump (release on the flash = BAM)     RIGHT CLICK / Q  dive\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  tap = drop / net     short hold = clear / lift     half = half smash     full = SMASH (jump for a jump smash)\nW  attack (drive, push, kill)     S  soft (drop, net, block)     A D  slice smash     backhand / around-the-head are automatic\nLow shuttle = lift     fast smash coming = block (tap) or lift (hold)     above the tape near the net = kill\nSERVE  click to toss, click again (tap = short, hold = high)          Tab  stats     P  pause     R  restart"
 	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
@@ -353,11 +353,11 @@ func refresh(m: Match, cam: Camera3D) -> void:
 static func _hint_for(m: Match) -> String:
 	match m.phase:
 		Match.Phase.SERVE:
-			return "click to toss, click again to hit   ·   long press = high serve   ·   aim at the far diagonal box" if m.server == 0 else "cpu is serving…"
+			return "click to toss, click again to hit   ·   tap = short serve, hold = high serve   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
 		Match.Phase.TOSS:
 			return "now click: tap = short serve, hold = high deep serve" if m.server == 0 else ""
 		Match.Phase.RALLY:
-			return "hold click to charge, release to swing   ·   SPACE jump   ·   W/S/A/D while hitting changes the shot" if m.rally < 3 else ""
+			return "tap = drop  ·  hold = clear  ·  full = smash (SPACE to jump)  ·  W attack / S soft / A D slice" if m.rally < 3 else ""
 	return ""
 
 # ---------------------------------------------------------------- internals

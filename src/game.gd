@@ -216,10 +216,13 @@ func play(name: String, pitch := 1.0, vol := 0.0) -> void:
 
 func _on_hit(i: int, kind: String, _speed: float, q: float, at: Vector3) -> void:
 	match kind:
-		"smash":
+		"smash", "slice":
 			play("smash", 0.9 + 0.2 * q)
 			cam.kick(0.18 * q, 7.0 * q)
-		"drive":
+		"kill", "half_smash":
+			play("hit", 1.2)
+			cam.kick(0.06)
+		"drive", "push":
 			play("hit", 1.15)
 			cam.kick(0.05)
 		"clear", "lift", "serve_long":
@@ -231,6 +234,8 @@ func _on_hit(i: int, kind: String, _speed: float, q: float, at: Vector3) -> void
 		fx.label(at + Vector3(0, 0.5, 0), "SMASH!", Color("ffec5c"))
 	elif i == 0 and q > 0.93 and m.rally > 0:
 		fx.label(at + Vector3(0, 0.5, 0), "NICE!", Color("7fe8ff"))
+	elif i == 0 and m.rally > 0 and kind not in ["serve_short", "serve_long"]:
+		fx.label(at + Vector3(0, 0.5, 0), m.ath[0].last_label, Color.WHITE if q > 0.6 else Color("ffb4a8"))
 	if m.rally in [8, 14, 20] and i == 1:
 		hud.chat("cpu", "what a rally!", Color("ff8fd6"))
 
@@ -405,8 +410,8 @@ func aim_from_mouse() -> Vector3:
 	if Vector2(p.x - o.x, p.z - o.z).length() > 60.0:
 		p = o + Vector3(d.x, 0, d.z).normalized() * 60.0
 	p.y = 0.0
-	p.x = clampf(p.x, -6.5, 6.5)
-	p.z = clampf(p.z, -13.0, 11.0)
+	p.x = clampf(p.x, -8.0, 8.0)
+	p.z = clampf(p.z, -16.0, 13.0)
 	return p
 
 # ------------------------------------------------------------------ loop

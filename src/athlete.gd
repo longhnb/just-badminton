@@ -3,17 +3,17 @@ extends RefCounted
 const Flight = preload("res://src/flight.gd")
 const DT := Flight.DT
 
-const WALK := 4.3
-const SPRINT := 7.0
+const WALK := 3.7
+const SPRINT := 5.9
 const GRAVITY := 15.0
 const SHOULDER_Y := 0.95
-const REACH := 1.32
+const REACH := 1.5
 const JUMP_CHARGE_TIME := 0.62
 const SWING_CHARGE_TIME := 0.55
 const BAM_LO := 0.85
 const BAM_HI := 0.95
 const SWING_FWD := 0.075   # time of the fast forward stroke
-const SWING_WINDOW := 0.15 # contact is possible this long after release
+const SWING_WINDOW := 0.2 # contact is possible this long after release
 const SWING_TOTAL := 0.36
 const DIVE_TIME := 0.40
 const LIE_TIME := 0.50
@@ -43,6 +43,8 @@ var recover := 0.0
 var contact_pos := Vector3.ZERO
 var last_kind := ""
 var last_quality := 1.0
+var last_stroke := "fore"
+var last_label := ""
 # dive
 var dive_t := 0.0
 var lie_t := 0.0
@@ -70,6 +72,12 @@ func shoulder() -> Vector3:
 	if dive_t > 0.0 or lie_t > 0.0:
 		return pos + Vector3(dive_dir.x, 0.0, dive_dir.y) * 0.55 + Vector3(0, 0.4, 0)
 	return pos + Vector3(0.18 * side, SHOULDER_Y, 0.0)
+
+## Where the racket face meets the shuttle best: in front of the body, a bit above the shoulder.
+func strike_point() -> Vector3:
+	if dive_t > 0.0 or lie_t > 0.0:
+		return shoulder()
+	return pos + Vector3(0.22 * side, SHOULDER_Y + 0.28, -0.5 * side)
 
 func reach_radius() -> float:
 	return REACH + (0.1 if dive_t > 0.0 else 0.0)
@@ -182,9 +190,9 @@ func step(cmd: Object, bounds: Rect2) -> void:
 		var cur := Vector2(vel.x, vel.z)
 		if grounded:
 			var tgt := wish * top
-			var accel := 46.0
+			var accel := 34.0
 			if tgt.length() < cur.length() or cur.dot(tgt) < 0.0:
-				accel = 62.0
+				accel = 46.0
 			cur = cur.move_toward(tgt, accel * DT)
 			if cur.length() > 0.5:
 				stride += cur.length() * DT * 2.4

@@ -5,6 +5,7 @@ const Match = preload("res://src/match_sim.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Flight = preload("res://src/flight.gd")
 const T = preload("res://src/toon.gd")
+const UI = preload("res://src/ui_kit.gd")
 
 const PINK := Color("ff3f9e")
 const INK := Color(0.03, 0.12, 0.16, 1.0)
@@ -12,6 +13,7 @@ const INK := Color(0.03, 0.12, 0.16, 1.0)
 var _aim := Node3D.new()
 var _aim_ring: MeshInstance3D
 var _aim_plus: Array[MeshInstance3D] = []
+var _aim_label := Label3D.new()
 var _land := Node3D.new()
 var _foot := MeshInstance3D.new()
 var _foot_mesh := ImmediateMesh.new()
@@ -33,6 +35,16 @@ func _ready() -> void:
 		var bar := T.box(_aim, PINK, Vector3(0, 0.04, 0), Vector3(0.42 if k == 0 else 0.07, 0.004, 0.07 if k == 0 else 0.42))
 		bar.material_override = T.unshaded(PINK)
 		_aim_plus.append(bar)
+	_aim_label.font = UI.font(800)
+	_aim_label.font_size = 56
+	_aim_label.fixed_size = true       # constant on-screen size however far the target is
+	_aim_label.pixel_size = 0.0007
+	_aim_label.outline_size = 18
+	_aim_label.outline_modulate = Color("1b1230")
+	_aim_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_aim_label.no_depth_test = true
+	_aim_label.position = Vector3(0, 0.45, 0)
+	_aim.add_child(_aim_label)
 	# landing "X" (white keyline under pink bars)
 	add_child(_land)
 	for k in 2:
@@ -59,12 +71,22 @@ func _ready() -> void:
 func update(m: Match, dt: float, playing: bool) -> void:
 	var a: Athlete = m.ath[0]
 	# aim reticle: turns red when the serve target is illegal
-	var aim := a.aim if playing else Vector3(0, 0, -4)
+	var aim := Vector3(0, 0, -5)
+	var label := ""
+	if playing:
+		# the reticle shows where the shot WILL go: the cursor is resolved into a legal target for
+		# the stroke you are about to play (same function the match uses at contact)
+		var c: float = a.swing_charge if a.swing_charging else 0.3
+		var pl := m.plan_shot(0, c, a.cmd_key, a.aim)
+		aim = pl.tgt
+		var serving: bool = (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS) and m.server == 0
+		var incoming: bool = m.phase == Match.Phase.RALLY and m.last_hitter != 0 and m.shuttle.z > 0.0 and m.shuttle.distance_to(a.pos) < 5.0
+		var live := serving or incoming
+		label = pl.label if live else ""
 	_aim.position = aim
-	var valid := true
-	if (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS) and m.server == 0:
-		valid = absf(aim.x) <= Match.HALF_W and aim.x * m.serve_target_sign >= 0.0 and aim.z < -Match.SHORT and aim.z > -Match.HALF_L
-	var col := PINK if valid else Color("ff3a3a")
+	_aim_label.text = label
+	_aim_label.visible = label != ""
+	var col := PINK
 	(_aim_ring.material_override as StandardMaterial3D).albedo_color = col
 	for b in _aim_plus:
 		(b.material_override as StandardMaterial3D).albedo_color = col

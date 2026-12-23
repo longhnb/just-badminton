@@ -18,3 +18,4 @@ docs/reference-videos/
 .claude/settings.local.json
 .vscode/
 .idea/
+docs/*.zip

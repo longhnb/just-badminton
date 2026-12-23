@@ -5,6 +5,8 @@ const Flight = preload("res://src/flight.gd")
 const AI = preload("res://src/ai.gd")
 const Command = preload("res://src/command.gd")
 const Athlete = preload("res://src/athlete.gd")
+const Shots = preload("res://src/shots.gd")
+const Court = preload("res://src/court.gd")
 const DT := Flight.DT
 var fails := 0
 var checks := 0
@@ -56,7 +58,9 @@ func test_serve_flow() -> void:
 	check(m.phase == Match.Phase.RALLY and m.last_hitter == 0, "serve: second click hits (phase %d)" % m.phase)
 	check(m.ath[0].last_kind == "serve_short", "serve: short kind, got " + m.ath[0].last_kind)
 	var l := Flight.landing(m.shuttle, m.vel)
-	check(l.pos.distance_to(h.aim) < 0.5, "serve: lands near aim, off by %.2f" % l.pos.distance_to(h.aim))
+	var want := Shots.resolve_serve("serve_short", h.aim, 1.0, m.serve_target_sign)
+	check(l.pos.distance_to(want) < 0.5, "serve: lands on the resolved target, off by %.2f" % l.pos.distance_to(want))
+	check(absf(l.pos.z) >= Court.SHORT and l.pos.x * m.serve_target_sign >= 0.0, "serve: legal landing %s" % str(l.pos))
 	var done := false
 	for i in 600:
 		tick(m, h)
@@ -65,11 +69,12 @@ func test_serve_flow() -> void:
 			break
 	check(done and m.score[0] == 1, "serve: valid short serve awards point when unreturned %s" % str(m.score))
 
-func test_bad_serve_faults() -> void:
+func test_wrong_diagonal_is_corrected() -> void:
+	# smart aim: pointing the cursor at the wrong service box still produces a legal serve
 	var m := watch(Match.new(11, 0))
 	var h := idle()
 	tick(m, h, null, 90)
-	h.aim = Vector3(-m.serve_target_sign * 1.3, 0, -3.0)   # wrong diagonal
+	h.aim = Vector3(-m.serve_target_sign * 1.3, 0, -3.0)
 	h.swing_press = true; h.swing_down = true
 	tick(m, h)
 	h.swing_down = false; h.swing_release = true
@@ -78,7 +83,7 @@ func test_bad_serve_faults() -> void:
 	hold_swing(m, h, 0.1)
 	for i in 600:
 		tick(m, h)
-	check(m.score[1] == 1 and last_reason == "SERVICE FAULT", "wrong-diagonal serve is a fault: " + last_reason)
+	check(m.score[0] == 1 and last_reason == "SERVICE IN", "wrong-diagonal cursor still gives a legal serve: " + last_reason)
 
 func test_jump_charge() -> void:
 	var a := Athlete.new(1.0)
@@ -137,7 +142,7 @@ func test_stamina_and_dive() -> void:
 			t_empty = i * DT
 		if a.pos.x >= 3.4:
 			c.move.x = -1
-	check(topspeed > 6.5, "sprint: reaches sprint speed (%.2f)" % topspeed)
+	check(topspeed > 5.6, "sprint: reaches sprint speed (%.2f)" % topspeed)
 	check(t_empty > 2.0 and t_empty < 5.0, "sprint: stamina empties in %.1fs" % t_empty)
 	check(a.winded > 0.0 or a.stamina > 0.0, "sprint: winded when empty")
 	var d := Athlete.new(1.0)
@@ -199,35 +204,101 @@ func test_rules() -> void:
 		m.tick(idle(), idle())
 	check(m.score[0] == 21 and m.phase != Match.Phase.OVER, "rules: 21-20 is not game over")
 
-func test_hit_accuracy() -> void:
-	# For a spread of contacts, the shuttle must land on the aim when contact quality is perfect.
-	var worst := 0.0
-	var count := 0
-	var per := {}
-	for kind_key in [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1)]:
-		for z in [1.2, 3.0, 5.0]:
-			for x in [-1.5, 0.5, 1.8]:
-				for aim in [Vector3(1.8, 0, -5.8), Vector3(-1.9, 0, -3.2), Vector3(0.2, 0, -1.4)]:
-					var m := Match.new(11, 0)
-					m.phase = Match.Phase.RALLY
-					m.last_hitter = 1
-					var a: Athlete = m.ath[0]
-					a.pos = Vector3(x, 0, z)
-					a.aim = aim
-					a.cmd_key = kind_key
-					a.swing_power = 0.7
-					a.swinging = true
-					m.shuttle = a.pos + Vector3(0.22, 1.23, -0.5)
-					m.vel = Vector3(0, -2, 3)
-					m.do_contact(0)
-					var l := Flight.landing(m.shuttle, m.vel, m.curve)
-					var kind: String = a.last_kind
-					count += 1
-					if kind in ["smash", "drive", "clear", "lift"] and l.pos.distance_to(aim) > 0.35 and m.curve == 0.0:
-						check(false, "accuracy %s from %s aim %s landed %s" % [kind, str(a.pos), str(aim), str(l.pos)])
-					worst = maxf(worst, l.pos.distance_to(aim))
-					per[kind] = maxf(per.get(kind, 0.0), l.pos.distance_to(aim))
-	print("hit accuracy: %d contacts, worst miss per kind %s" % [count, str(per)])
+## Smart aim: wherever the cursor is (own half, outside the court, behind the player), a clean hit
+## clears the net and lands inside the opponent's court, for every shot the player can pick.
+func test_smart_aim() -> void:
+	var cursors := [Vector3(0, 0, 6.0), Vector3(-7.5, 0, 9.0), Vector3(7.5, 0, -14.0), Vector3(1.0, 0, -0.2),
+		Vector3(-2.0, 0, -3.0), Vector3(2.4, 0, -7.5), Vector3(0.0, 0, -12.0), Vector3(-6.0, 0, -5.0)]
+	var kinds_seen := {}
+	var bad := 0
+	var total := 0
+	for side in [1.0, -1.0]:
+		for z in [1.2, 3.0, 5.5, 7.5]:
+			for height in [0.7, 1.25, 2.3]:
+				for c in [0.05, 0.3, 0.55, 0.95]:
+					for key in [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 0)]:
+						for cur in cursors:
+							var m := Match.new(11, 0)
+							m.phase = Match.Phase.RALLY
+							var who := 0 if side > 0.0 else 1
+							m.last_hitter = 1 - who
+							var a: Athlete = m.ath[who]
+							a.pos = Vector3(0.4 * side, 0, z * side)
+							if height > 2.0:
+								a.pos.y = 0.9            # a jump
+							a.aim = Vector3(cur.x, 0, cur.z * side)
+							a.cmd_key = key
+							a.swing_power = c
+							m.shuttle = a.strike_point()
+							m.shuttle.y = height + a.pos.y * 0.0 if height < 2.0 else a.pos.y + 1.23
+							m.vel = Vector3(0, -2, 3.0 * side) if (total % 5 != 0 or height > 1.5) else Vector3(0, -9, 17.0 * side)
+							m.do_contact(who)
+							var kind: String = a.last_kind
+							kinds_seen[kind] = kinds_seen.get(kind, 0) + 1
+							var l := Flight.landing(m.shuttle, m.vel, m.curve)
+							total += 1
+							var inside: bool = absf(l.pos.x) <= Court.HALF_W and absf(l.pos.z) <= Court.HALF_L and l.pos.z * side < 0.0
+							var over: bool = l.net_y >= Flight.NET_H
+							if not (inside and over):
+								bad += 1
+								if bad < 12:
+									printerr("  smart-aim miss: %s side %.0f from z %.1f h %.2f c %.2f key %s cursor %s -> %s net_y %.2f" % [kind, side, z, height, c, str(key), str(cur), str(l.pos), l.net_y])
+	print("smart aim: %d hits, %d illegal, kinds %s" % [total, bad, str(kinds_seen)])
+	check(bad == 0, "smart aim: every hit crosses the net and lands in court (%d/%d bad)" % [bad, total])
+	for k in ["net", "drop", "clear", "lift", "drive", "smash", "half_smash", "slice", "kill", "push", "block"]:
+		check(kinds_seen.has(k), "smart aim: shot '%s' is reachable by the player" % k)
+
+func _ctx(over: Dictionary) -> Dictionary:
+	var c := {"c": 0.3, "fwd": 0.0, "lat": 0.0, "h": 1.3, "dn": 5.0, "airborne": false, "serving": false, "down": false,
+		"incoming_fast": false, "behind": false, "stroke": "fore"}
+	c.merge(over, true)
+	return c
+
+func test_shot_selection() -> void:
+	var cases := [
+		["serve tap", {"serving": true, "c": 0.2}, "serve_short"],
+		["serve hold", {"serving": true, "c": 0.9}, "serve_long"],
+		["mid tap", {"c": 0.05}, "drop"],
+		["mid tap at the net", {"c": 0.05, "dn": 1.2}, "net"],
+		["mid default", {"c": 0.3}, "clear"],
+		["mid W", {"c": 0.3, "fwd": 1.0}, "drive"],
+		["mid S", {"c": 0.3, "fwd": -1.0}, "drop"],
+		["low default", {"h": 0.8, "c": 0.5}, "lift"],
+		["low S near net", {"h": 0.8, "c": 0.5, "fwd": -1.0, "dn": 1.5}, "net"],
+		["low W", {"h": 0.8, "c": 0.5, "fwd": 1.0}, "push"],
+		["high full", {"h": 2.2, "c": 0.95}, "smash"],
+		["high half", {"h": 2.2, "c": 0.55}, "half_smash"],
+		["high soft", {"h": 2.2, "c": 0.3}, "clear"],
+		["high tap", {"h": 2.2, "c": 0.05}, "drop"],
+		["high S", {"h": 2.2, "c": 0.95, "fwd": -1.0}, "drop"],
+		["high A/D", {"h": 2.2, "c": 0.6, "lat": 1.0}, "slice"],
+		["jump smash", {"h": 2.4, "c": 1.0, "airborne": true}, "smash"],
+		["over the tape", {"h": 2.0, "c": 0.6, "dn": 1.0, "fwd": 1.0}, "kill"],
+		["tap at the tape", {"h": 2.0, "c": 0.05, "dn": 1.0}, "net"],
+		["fast smash incoming", {"incoming_fast": true, "h": 1.0, "c": 0.3}, "block"],
+		["fast smash, full charge", {"incoming_fast": true, "h": 1.0, "c": 0.9}, "lift"],
+		["fast smash, W", {"incoming_fast": true, "h": 1.0, "c": 0.4, "fwd": 1.0}, "drive"],
+		["dive", {"down": true, "c": 0.5}, "lift"],
+		["behind the body", {"h": 2.2, "c": 0.95, "behind": true}, "clear"],
+		["backhand smash is a half smash", {"h": 2.2, "c": 0.95, "stroke": "back"}, "half_smash"],
+	]
+	for cs in cases:
+		var got := Shots.select(_ctx(cs[1]))
+		check(got == cs[2], "select '%s': want %s got %s" % [cs[0], cs[2], got])
+	# strokes
+	check(Shots.stroke_of(Vector3(0.3, 1.2, -0.4), 1.0) == "fore", "stroke: right side is forehand")
+	check(Shots.stroke_of(Vector3(-0.8, 1.2, -0.4), 1.0) == "back", "stroke: far left is backhand")
+	check(Shots.stroke_of(Vector3(-0.8, 2.2, 0.1), 1.0) == "head", "stroke: high on the left is around-the-head")
+	check(Shots.stroke_of(Vector3(0.8, 1.2, 0.0), -1.0) == "back", "stroke: mirrored for the far end")
+	check(Shots.label_of("smash", "fore", true) == "jump smash", "label: jump smash")
+	check(Shots.label_of("lift", "back", false) == "backhand lift", "label: backhand lift")
+	check(Shots.label_of("clear", "head", false) == "around-the-head clear", "label: around-the-head")
+
+func test_court_scale() -> void:
+	check(Court.HALF_L > 6.7 and Court.HALF_W > 2.59, "court: larger than before (%.2f x %.2f)" % [Court.HALF_W, Court.HALF_L])
+	var m := Match.new(11, 0)
+	check(absf(m.ath[0].pos.z) < Court.HALF_L and absf(m.ath[0].pos.x) < Court.HALF_W, "court: server stands inside")
+	check(Athlete.WALK < 4.3 and Athlete.SPRINT < 7.0, "movement: slower than the first build")
 
 func run_match(l0: String, l1: String, seed_v: int, target: int) -> Dictionary:
 	var m := Match.new(target, 0)
@@ -249,10 +320,27 @@ func test_ai_matches() -> void:
 		var r := run_match(cfg[0], cfg[1], cfg[2], 11)
 		print(cfg, " -> ", r.score, " longest ", r.longest, " ", r.kinds)
 		check(r.over, "ai: match finishes " + str(cfg))
-		check(r.kinds.has("smash") and r.kinds.has("clear"), "ai: uses variety " + str(cfg))
 		results.append(r)
+	check(results[0].kinds.has("smash") and results[0].kinds.has("clear"), "ai: hard plays smashes and clears")
 	check(results[2].score[1] > results[2].score[0], "ai: hard beats easy %s" % str(results[2].score))
 	check(results[3].score[0] > results[3].score[1], "ai: hard beats easy (swapped) %s" % str(results[3].score))
+	# the entry level must be beatable: a casual player wins most points against easy
+	var won := 0
+	var lost := 0
+	for sd in [21, 22, 23]:
+		var r := run_match("novice", "easy", sd, 11)
+		won += r.score[0]
+		lost += r.score[1]
+	print("novice vs easy points %d:%d" % [won, lost])
+	check(float(won) / float(won + lost) > 0.7, "ai: a casual player wins >70%% of points on easy (%d:%d)" % [won, lost])
+	var nm := 0
+	var mn := 0
+	for sd in [31, 32, 33]:
+		var r := run_match("novice", "medium", sd, 11)
+		nm += r.score[0]
+		mn += r.score[1]
+	print("novice vs medium points %d:%d" % [nm, mn])
+	check(nm > 0 and float(nm) / float(nm + mn) < float(won) / float(won + lost), "ai: medium is harder than easy (%d:%d)" % [nm, mn])
 	var a := run_match("hard", "medium", 9, 11)
 	var b := run_match("hard", "medium", 9, 11)
 	check(a.score == b.score and a.ticks == b.ticks, "determinism: same seed, same match")
@@ -382,11 +470,13 @@ func _initialize() -> void:
 func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	test_serve_flow()
-	test_bad_serve_faults()
+	test_wrong_diagonal_is_corrected()
 	test_jump_charge()
 	test_stamina_and_dive()
 	test_rules()
-	test_hit_accuracy()
+	test_smart_aim()
+	test_shot_selection()
+	test_court_scale()
 	test_ai_matches()
 	test_edge_indicator()
 	test_settings()
