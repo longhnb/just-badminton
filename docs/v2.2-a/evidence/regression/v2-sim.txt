@@ -1,0 +1,4 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+novice points vs easy/medium/hard (v2): { "easy": [33, 0], "medium": [13, 33], "hard": [0, 33] }
+v2 sim checks=25 failed=0

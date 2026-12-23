@@ -1,0 +1,42 @@
+# git diff --stat (so với 9d98a4d, chưa commit)
+ README.md        |   2 +-
+ src/char_view.gd | 113 ++++++++++++++++++++++++++++++++++++++++++++++++-------
+ src/game.gd      | 109 +++++++++++++++++++++++++++++++++++++++++++----------
+ src/hud.gd       |  18 +++++++--
+ 4 files changed, 206 insertions(+), 36 deletions(-)
+
+# File mới chưa theo dõi (số dòng)
+      12  docs/match-reset/match-reset-debug.jsonl
+      92  docs/match-reset/regression-results.md
+     145  docs/match-reset/reproduction-matrix-web.csv
+    3421  docs/match-reset/reproduction-matrix.csv
+      88  docs/match-reset/root-cause.md
+      95  src/reset_log.gd
+       1  src/reset_log.gd.uid
+     179  tests/audit/anim.gd
+       1  tests/audit/anim.gd.uid
+      77  tests/audit/common.gd
+       1  tests/audit/common.gd.uid
+      70  tests/audit/focus.gd
+      81  tests/audit/fps.gd
+       1  tests/audit/fps.gd.uid
+      77  tests/audit/run.sh
+     149  tests/audit/wasd.gd
+       1  tests/audit/wasd.gd.uid
+     176  tests/gait.gd
+       1  tests/gait.gd.uid
+     243  tests/reset.gd
+       1  tests/reset.gd.uid
+     350  tests/reset_matrix.gd
+       1  tests/reset_matrix.gd.uid
+     110  tests/sprint.gd
+       1  tests/sprint.gd.uid
+       1  tests/v2/cases.gd.uid
+      19  tests/v2/data/shot-cases.csv.import
+       1  tests/v2/flow.gd.uid
+       1  tests/v2/input.gd.uid
+       1  tests/v2/paths.gd.uid
+     225  tests/web/reset-web.mjs
+      18  tools/diagnostic-play.command
+
+# docs/v2.2-a/: 78 file

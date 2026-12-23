@@ -20,7 +20,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Lao người | Chuột phải hoặc `Q` (nằm 0.5 s sau đó) |
 | Giao cầu | Click = tung, click lần nữa = đánh. Tap = giao ngắn, giữ = giao cao sâu. Ngắm vào ô chéo (vòng xanh = hợp lệ, đỏ = lỗi) |
 | Bảng thống kê | giữ `Tab` |
-| Tạm dừng / chơi lại | `P` hoặc `Esc` / `R` |
+| Tạm dừng / chơi lại | `P` hoặc `Esc` / `R` hai lần trong 2 giây (hết trận: một lần) |
 
 ### Các cú đánh
 

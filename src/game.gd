@@ -19,16 +19,25 @@ const Telemetry = preload("res://src/v2/telemetry.gd")
 const InputMap2 = preload("res://src/v2/input_map.gd")
 const InputEcho = preload("res://src/v2/input_echo.gd")
 const Outcome = preload("res://src/v2/outcome.gd")
+const ResetLog = preload("res://src/reset_log.gd")
 
 enum State { MENU, PLAY, PAUSE }
 
 const SLOWMO_SCALE := 0.32
 const SLOWMO_SECONDS := 1.05
+const R_CONFIRM_MS := 2000      # mid-match a restart takes R twice within this time
 const QUIPS_WIN := ["nice one", "ugh", "wow ok", "good shot"]
 const QUIPS_LOSE := ["gg ez", "too easy", "nice try", "lol"]
 
 var state: int = State.MENU
 var m: Match
+var reset_log := ResetLog.new()
+var match_seq := 0
+var seen_match: Match          # watchdog: the Match / score every logged path left behind
+var seen_score: Array = [0, 0]
+var seen_phase := ""
+var hud_was_wrong := false
+var r_armed_ms := 0             # time of the first R of a restart, 0 = none
 var ai: AI
 var demo_ai: AI
 var cmd := Command.new()
@@ -131,8 +140,8 @@ func _ready() -> void:
 	_build_world()
 	add_child(hud)
 	_build_echo()
-	hud.play_pressed.connect(start_play)
-	hud.menu_pressed.connect(show_menu)
+	hud.play_pressed.connect(start_play.bind("play_button"))
+	hud.menu_pressed.connect(show_menu.bind("menu_button"))
 	hud.level_selected.connect(func(l: String): level = l; _save_prefs())
 	hud.points_selected.connect(func(p: int): points = p; _save_prefs())
 	hud.venue_selected.connect(func(v: String): set_venue(v); _save_prefs())
@@ -142,13 +151,14 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		voices.append(p)
-	new_match()
+	new_match("ready")
 	if demo:
-		start_play()
+		start_play("ready_demo")
 	else:
-		show_menu()
+		show_menu("ready_menu")
 
 func _exit_tree() -> void:
+	reset_log.write("scene_exit", _log_info(_snapshot()))
 	Engine.time_scale = 1.0
 	_dump_log()
 
@@ -258,8 +268,14 @@ func set_venue(v: String) -> void:
 	_apply_venue_env()
 	hud.select_venue(v)
 
-func new_match() -> void:
+func new_match(reason := "direct", next_state := -1) -> void:
+	var before := _snapshot()
 	m = Match.new(points, 0, v2)
+	match_seq += 1
+	m.match_id = match_seq
+	r_armed_ms = 0
+	_watch_sync()
+	reset_log.write(reason, _log_info(before, next_state))
 	aim_ready = false
 	ai = AI.new(1, level, randi() % 1000)
 	demo_ai = AI.new(0, "hard", 11)
@@ -280,15 +296,50 @@ func new_match() -> void:
 	phase_prev = -1
 	_end_slowmo()
 
+# ------------------------------------------------------------------ reset diagnostics
+func _state_name(s := -1) -> String:
+	var name: String = State.keys()[state if s < 0 else s]
+	return name if m == null else "%s/%s" % [name, Match.Phase.keys()[m.phase]]
+
+## What an entry reports as "previous": taken before the change, or left over from the last tick.
+func _snapshot() -> Dictionary:
+	if m == null:
+		return {"score": null, "state": _state_name(), "phase": null, "instance": null}
+	return {"score": m.score.duplicate(), "state": _state_name(), "phase": Match.Phase.keys()[m.phase], "instance": str(m.get_instance_id())}
+
+func _log_info(before: Dictionary, next_state := -1) -> Dictionary:
+	# instance ids are strings: they do not survive a round trip through JSON numbers
+	return {"match_id": m.match_id, "previous_score": before.score, "new_score": m.score.duplicate(),
+		"previous_match_state": before.state, "new_match_state": _state_name(next_state),
+		"previous_phase": before.phase, "new_phase": Match.Phase.keys()[m.phase],
+		"previous_match_instance_id": before.instance, "match_instance_id": str(m.get_instance_id()),
+		"scene_instance_id": str(get_instance_id()),
+		"gameplay_version": "v2" if v2 else "v1",
+		"active_scene": get_tree().current_scene.scene_file_path if get_tree().current_scene != null else scene_file_path}
+
+func _watch_sync() -> void:
+	seen_match = m
+	seen_score = m.score.duplicate()
+	seen_phase = Match.Phase.keys()[m.phase]
+
+## Catches a reset that did not come through new_match().
+func _watch_score() -> void:
+	var last := {"score": seen_score, "state": _state_name(), "phase": seen_phase, "instance": str(seen_match.get_instance_id())}
+	if m != seen_match:
+		reset_log.write("untracked_new_match", _log_info(last))
+	elif m.score[0] < seen_score[0] or m.score[1] < seen_score[1]:
+		reset_log.write("score_decreased_in_place", _log_info(last))
+	_watch_sync()
+
 # ------------------------------------------------------------------ flow
-func show_menu() -> void:
+func show_menu(reason := "api") -> void:
+	new_match(reason, State.MENU)
 	state = State.MENU
-	new_match()
 	hud.clear_chat()
 	hud.set_mode(Hud.Mode.MENU)
 
-func start_play() -> void:
-	new_match()
+func start_play(reason := "api") -> void:
+	new_match(reason, State.PLAY)
 	state = State.PLAY
 	hud.clear_chat()
 	hud.set_mode(Hud.Mode.PLAY)
@@ -405,9 +456,13 @@ func _update_slowmo(real_dt: float) -> void:
 
 # ------------------------------------------------------------------ input
 func _input(e: InputEvent) -> void:
+	reset_log.record(e)
 	if e is InputEventMouseMotion:
 		mouse_pos = e.position
 		mouse_dirty = true
+	# a release counts on every screen: the sprint latch must not outlive the key that set it
+	if e is InputEventKey and not e.pressed and (e.keycode == KEY_W or e.keycode == KEY_UP):
+		sprint_latch = false
 	if state == State.MENU:
 		return
 	if e is InputEventKey and e.keycode == KEY_TAB and not e.echo:
@@ -421,7 +476,7 @@ func _input(e: InputEvent) -> void:
 				state = State.PLAY
 				hud.set_mode(Hud.Mode.PLAY)
 		if e.keycode == KEY_R:
-			start_play()
+			_press_restart()
 			return
 		if v2 and e.keycode == KEY_H:
 			show_keys = not show_keys
@@ -450,14 +505,24 @@ func _input(e: InputEvent) -> void:
 				cmd.jump_release = true
 		elif (e.keycode == KEY_Q or e.keycode == KEY_E) and e.pressed:
 			cmd.dive = true
-		elif e.keycode == KEY_W or e.keycode == KEY_UP:
-			if e.pressed:
-				var now := Time.get_ticks_msec() / 1000.0
-				if now - last_w < 0.26:
-					sprint_latch = true
-				last_w = now
-			else:
-				sprint_latch = false
+		elif (e.keycode == KEY_W or e.keycode == KEY_UP) and e.pressed:
+			var now := Time.get_ticks_msec() / 1000.0
+			if now - last_w < 0.26:
+				sprint_latch = true
+			last_w = now
+
+## One stray R must not throw a running match away; once it is over there is nothing left to lose.
+func _press_restart() -> void:
+	var now := Time.get_ticks_msec()
+	var confirmed := r_armed_ms > 0 and now - r_armed_ms <= R_CONFIRM_MS
+	if confirmed or m.phase == Match.Phase.OVER:
+		if confirmed:
+			hud.clear_call()
+		start_play("key_R")
+		return
+	r_armed_ms = now
+	hud.call_out("R AGAIN TO RESTART", Color("ffd23f"), R_CONFIRM_MS / 1000.0)
+	reset_log.write("key_R_unconfirmed", _log_info(_snapshot()))
 
 ## gameplay_v2: every action is ONE pulse on the press edge. Releases and key repeat do nothing.
 ## The Command and the key lights come from the same adapter call, so they cannot disagree.
@@ -469,6 +534,7 @@ func _input_v2(e: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		reset_log.note("focus_out")
 		cmd.clear_pulses()
 		if binder != null:
 			binder.q_held = false
@@ -535,6 +601,7 @@ func aim_from_mouse() -> Vector3:
 
 # ------------------------------------------------------------------ loop
 func _physics_process(_dt: float) -> void:
+	_watch_score()
 	if state != State.PLAY:
 		return
 	var c0: Command = cmd
@@ -583,6 +650,10 @@ func _process(dt: float) -> void:
 	cam.follow(m, dt)
 	fx.tick(dt, cam.global_position)
 	hud.refresh(m, cam)
+	var hud_wrong: bool = hud.score_mismatch(m)
+	if hud_wrong and not hud_was_wrong:
+		reset_log.write("hud_mismatch", _log_info(_snapshot()))
+	hud_was_wrong = hud_wrong
 	if tab_held or demo_tab:
 		hud.set_tab(true, m)
 	_demo_tick()

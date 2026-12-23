@@ -230,9 +230,9 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  move     Shift  sprint     SPACE  hold = jump (release on the flash = BAM)     RIGHT CLICK / Q  dive\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  tap = drop / net     short hold = clear / lift     half = half smash     full = SMASH (jump for a jump smash)\nW  attack (drive, push, kill)     S  soft (drop, net, block)     A D  slice smash     backhand / around-the-head are automatic\nLow shuttle = lift     fast smash coming = block (tap) or lift (hold)     above the tape near the net = kill\nSERVE  click to toss, click again (tap = short, hold = high)          Tab  stats     P  pause     R  restart"
+	var help := "WASD  move     Shift  sprint     SPACE  hold = jump (release on the flash = BAM)     RIGHT CLICK / Q  dive\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  tap = drop / net     short hold = clear / lift     half = half smash     full = SMASH (jump for a jump smash)\nW  attack (drive, push, kill)     S  soft (drop, net, block)     A D  slice smash     backhand / around-the-head are automatic\nLow shuttle = lift     fast smash coming = block (tap) or lift (hold)     above the tape near the net = kill\nSERVE  click to toss, click again (tap = short, hold = high)          Tab  stats     P  pause     R R  restart"
 	if v2:
-		help = "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R  restart"
+		help = "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R R  restart"
 	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
@@ -291,6 +291,11 @@ func call_out(text: String, col: Color, secs := 1.6) -> void:
 	_call_tw.tween_property(_call, "modulate:a", 0.0, 0.3)
 	_call_tw.tween_callback(func(): _call.visible = false)
 
+func clear_call() -> void:
+	if _call_tw:
+		_call_tw.kill()
+	_call.visible = false
+
 func show_points(a: int, b: int, scorer: int) -> void:
 	_pop_a.text = str(a)
 	_pop_b.text = str(b)
@@ -345,10 +350,17 @@ func show_end(winner: int, m: Match) -> void:
 	_end_stats.text = "%d  -  %d\nsmashes %d / %d     longest rally %d" % [m.score[0], m.score[1], m.stats.smash[0], m.stats.smash[1], m.longest]
 
 ## Per-frame refresh from the simulation. `cam` is only used to project the shuttle.
+static func score_text(m: Match) -> String:
+	return "%d  —  %d" % [m.score[0], m.score[1]]
+
+## The scoreboard shows something else than the match holds (diagnostics only).
+func score_mismatch(m: Match) -> bool:
+	return mode != Mode.MENU and _score.text != score_text(m)
+
 func refresh(m: Match, cam: Camera3D) -> void:
 	if mode == Mode.MENU:
 		return
-	_score.text = "%d  —  %d" % [m.score[0], m.score[1]]
+	_score.text = score_text(m)
 	_sub.text = "game 1   ·   to %d" % m.target_score
 	_srv.position.x = (460.0 if m.server == 0 else 820.0) - 6.0
 	_rally.visible = m.phase == Match.Phase.RALLY and m.rally >= 4

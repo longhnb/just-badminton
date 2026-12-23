@@ -1,0 +1,19 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+[match-reset] ready <null> -> [0, 0]
+[match-reset] ready_menu [0, 0] -> [0, 0]
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=start contact_samples=83 signed=-0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=7 lateral_mean=0.000 lateral_max=0.000 frames=78 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=run contact_samples=118 signed=-0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=10 lateral_mean=0.000 lateral_max=0.000 frames=114 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=stop contact_samples=193 signed=0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=9 lateral_mean=0.000 lateral_max=0.000 frames=144 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=reversal contact_samples=206 signed=-0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=22 lateral_mean=0.000 lateral_max=0.000 frames=240 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=diagonals contact_samples=209 signed=0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=19 lateral_mean=0.000 lateral_max=0.000 frames=216 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=circle contact_samples=438 signed=-0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=38 lateral_mean=0.000 lateral_max=0.000 frames=432 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=false fps=120 case=sprint_reversal contact_samples=165 signed=0.000 abs_ratio=0.000 abs=0.000 rms=0.000 p95=0.000 max=0.000 stance_max=0.000 stance_mean=0.000 stances=19 lateral_mean=0.000 lateral_max=0.000 frames=192 clamped=0
+[match-reset] scene_exit [0, 0] -> [0, 0]

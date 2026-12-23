@@ -1,0 +1,68 @@
+{
+ "summary": [
+  {
+   "version": "default",
+   "url_query": "",
+   "gameplay_version_in_log": "v1",
+   "no_R_cases": 60,
+   "segments_with_lost_match": 0,
+   "single_R_restarts": "0/6",
+   "single_R_logged": "6/6",
+   "control_RR_restarted": "6/6",
+   "control_play_again": [
+    {
+     "reason": "play_button",
+     "previous_score": [
+      0,
+      7
+     ]
+    }
+   ],
+   "control_play_again_ok": true,
+   "release_export_stack_frames": 0
+  },
+  {
+   "version": "v1",
+   "url_query": "?v2=0",
+   "gameplay_version_in_log": "v1",
+   "no_R_cases": 60,
+   "segments_with_lost_match": 0,
+   "single_R_restarts": "0/6",
+   "single_R_logged": "6/6",
+   "control_RR_restarted": "6/6",
+   "control_play_again": [
+    {
+     "reason": "play_button",
+     "previous_score": [
+      0,
+      7
+     ]
+    }
+   ],
+   "control_play_again_ok": true,
+   "release_export_stack_frames": 0
+  },
+  {
+   "version": "v2",
+   "url_query": "?v2=1",
+   "gameplay_version_in_log": "v2",
+   "no_R_cases": 60,
+   "segments_with_lost_match": 0,
+   "single_R_restarts": "0/6",
+   "single_R_logged": "6/6",
+   "control_RR_restarted": "6/6",
+   "control_play_again": [
+    {
+     "reason": "play_button",
+     "previous_score": [
+      0,
+      7
+     ]
+    }
+   ],
+   "control_play_again_ok": true,
+   "release_export_stack_frames": 0
+  }
+ ],
+ "errors": []
+}

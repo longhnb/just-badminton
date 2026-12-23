@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://5qov37viw1ky"
+
+[deps]
+
+files=["res://tests/v2/data/shot-cases.command.translation", "res://tests/v2/data/shot-cases.modifier.translation", "res://tests/v2/data/shot-cases.serve.translation", "res://tests/v2/data/shot-cases.incoming.translation", "res://tests/v2/data/shot-cases.prepared.translation", "res://tests/v2/data/shot-cases.feet.translation", "res://tests/v2/data/shot-cases.feet.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.template.translation"]
+
+source_file="res://tests/v2/data/shot-cases.csv"
+dest_files=["res://tests/v2/data/shot-cases.command.translation", "res://tests/v2/data/shot-cases.modifier.translation", "res://tests/v2/data/shot-cases.serve.translation", "res://tests/v2/data/shot-cases.incoming.translation", "res://tests/v2/data/shot-cases.prepared.translation", "res://tests/v2/data/shot-cases.feet.translation", "res://tests/v2/data/shot-cases.feet.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.cork.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.expected.translation", "res://tests/v2/data/shot-cases.template.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

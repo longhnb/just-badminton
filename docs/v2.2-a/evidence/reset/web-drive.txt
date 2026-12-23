@@ -1,0 +1,37 @@
+default: loading http://127.0.0.1:51881/index.html
+default segment 1/10 score 0,1 -> 0,3 same_match=true lost=false
+default segment 2/10 score 0,1 -> 0,6 same_match=true lost=false
+default segment 3/10 score 0,1 -> 0,4 same_match=true lost=false
+default segment 4/10 score 0,1 -> 0,4 same_match=true lost=false
+default segment 5/10 score 0,1 -> 0,6 same_match=true lost=false
+default segment 6/10 score 0,1 -> 0,3 same_match=true lost=false
+default segment 7/10 score 0,1 -> 0,5 same_match=true lost=false
+default segment 8/10 score 0,1 -> 0,4 same_match=true lost=false
+default segment 9/10 score 0,1 -> 0,5 same_match=true lost=false
+default segment 10/10 score 0,1 -> 0,6 same_match=true lost=false
+{"version":"default","url_query":"","gameplay_version_in_log":"v1","no_R_cases":60,"segments_with_lost_match":0,"single_R_restarts":"0/6","single_R_logged":"6/6","control_RR_restarted":"6/6","control_play_again":[{"reason":"play_button","previous_score":[0,7]}],"control_play_again_ok":true,"release_export_stack_frames":0}
+v1: loading http://127.0.0.1:51881/index.html?v2=0
+v1 segment 1/10 score 0,1 -> 0,2 same_match=true lost=false
+v1 segment 2/10 score 0,1 -> 0,6 same_match=true lost=false
+v1 segment 3/10 score 0,1 -> 0,4 same_match=true lost=false
+v1 segment 4/10 score 0,1 -> 0,5 same_match=true lost=false
+v1 segment 5/10 score 0,1 -> 0,6 same_match=true lost=false
+v1 segment 6/10 score 0,1 -> 0,3 same_match=true lost=false
+v1 segment 7/10 score 0,1 -> 0,6 same_match=true lost=false
+v1 segment 8/10 score 0,1 -> 0,4 same_match=true lost=false
+v1 segment 9/10 score 0,1 -> 0,4 same_match=true lost=false
+v1 segment 10/10 score 0,1 -> 0,6 same_match=true lost=false
+{"version":"v1","url_query":"?v2=0","gameplay_version_in_log":"v1","no_R_cases":60,"segments_with_lost_match":0,"single_R_restarts":"0/6","single_R_logged":"6/6","control_RR_restarted":"6/6","control_play_again":[{"reason":"play_button","previous_score":[0,7]}],"control_play_again_ok":true,"release_export_stack_frames":0}
+v2: loading http://127.0.0.1:51881/index.html?v2=1
+v2 segment 1/10 score 0,1 -> 0,3 same_match=true lost=false
+v2 segment 2/10 score 0,1 -> 0,6 same_match=true lost=false
+v2 segment 3/10 score 0,1 -> 0,4 same_match=true lost=false
+v2 segment 4/10 score 0,1 -> 0,5 same_match=true lost=false
+v2 segment 5/10 score 0,1 -> 0,7 same_match=true lost=false
+v2 segment 6/10 score 0,1 -> 0,3 same_match=true lost=false
+v2 segment 7/10 score 0,1 -> 0,6 same_match=true lost=false
+v2 segment 8/10 score 0,1 -> 0,4 same_match=true lost=false
+v2 segment 9/10 score 0,1 -> 0,5 same_match=true lost=false
+v2 segment 10/10 score 0,1 -> 0,7 same_match=true lost=false
+{"version":"v2","url_query":"?v2=1","gameplay_version_in_log":"v2","no_R_cases":60,"segments_with_lost_match":0,"single_R_restarts":"0/6","single_R_logged":"6/6","control_RR_restarted":"6/6","control_play_again":[{"reason":"play_button","previous_score":[0,7]}],"control_play_again_ok":true,"release_export_stack_frames":0}
+console errors: 0 []

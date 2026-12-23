@@ -1,0 +1,14 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+--- 1. footwork: start distance from net, shuttle 0.75 m from the tape, 1.01 m high
+2.6 walk=t16 net lunge=t10 net h=0.65
+2.8 walk=t20 net lunge=t10 net h=0.65
+3.0 walk=miss lunge=t12 net h=0.57
+3.2 walk=miss lunge=t16 net h=0.41
+3.4 walk=miss lunge=miss
+--- 2. block a jump smash, press tick 0..60 (hitter at z=4.8, lands 5.4 deep, receiver x=0.25 z=4.14)
+assist=false hits=35/61 span=12..46 kinds={ "block": 35 }
+assist=true hits=47/61 span=0..46 kinds={ "block": 47 }
+--- 3. grid: every intent from every pose lands legally
+tested=810 worst landing error=0.0002 m kinds={ "lift": 324, "net": 90, "push": 54, "kill": 18, "drop": 180, "drive": 81, "clear": 36, "smash": 27 }
+checks=822 failed=0
