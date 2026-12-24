@@ -494,6 +494,6 @@ func _commit_shot(i: int, e: Dictionary, serving: bool) -> void:
 	var r := 1 - i
 	wins[r].incoming(flight_id, e.kind in ["smash", "jump_smash", "half", "kill"])
 	ath[r].steps.opponent_contact()
-	if kind in ["smash", "slice"] or (kind == "half_smash" and pose.air):
+	if kind == "smash" or (kind == "half_smash" and pose.air):
 		stats.smash[i] += 1
 	emit_signal("hit", i, kind, vel.length(), pose.q, shuttle)

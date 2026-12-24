@@ -385,7 +385,7 @@ func _on_hit(i: int, kind: String, speed: float, q: float, at: Vector3) -> void:
 		hitstop_left = stop
 		shuttle_view.impact_squash(stop / HITSTOP_HEAVY)
 	match kind:
-		"smash", "slice":
+		"smash":
 			play("smash", 0.8 + 0.35 * q, lerpf(-5.0, 0.0, q))
 			cam.kick(0.18 * q, 7.0 * q)
 		"kill", "half_smash":

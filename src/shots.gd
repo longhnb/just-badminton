@@ -6,7 +6,7 @@ const Court = preload("res://src/court.gd")
 
 const NAMES := {
 	"serve_short": "short serve", "serve_long": "high serve", "smash": "smash", "half_smash": "half smash",
-	"slice": "slice smash", "kill": "kill", "drive": "drive", "push": "push", "clear": "clear", "lift": "lift",
+	"kill": "kill", "drive": "drive", "push": "push", "clear": "clear", "lift": "lift",
 	"drop": "drop shot", "net": "net shot", "block": "block",
 }
 
@@ -25,7 +25,7 @@ static func stroke_of(rel: Vector3, side: float) -> String:
 ## Display text for the shot ("backhand lift", "jump smash"...).
 static func label_of(kind: String, stroke: String, airborne: bool) -> String:
 	var n: String = NAMES[kind]
-	if airborne and kind in ["smash", "half_smash", "slice"]:
+	if airborne and kind in ["smash", "half_smash"]:
 		n = "jump " + n
 	if stroke == "back" and not kind in ["net", "block"]:
 		n = "backhand " + n

@@ -15,6 +15,7 @@ const PLAYS_DEEP := 0.62      # your depth (1 = baseline) past which a drop is w
 const PLAYS_UP := 0.32
 const CORNER_RUN := 3         # shots running it will send into one quarter of your court while you cover it
 const LEFT_OPEN := 4.5         # metres from every one of those spots at which you have left that corner open
+const SERVE_REACTION := 0.17   # seconds: receivers watch the server's toss, not a mid-rally surprise
 
 ## reaction  seconds before it starts moving after you hit          speed   share of top speed it uses
 ## err       placement noise (metres)                                 smash   chance to commit to a jump smash
@@ -24,14 +25,14 @@ const LEFT_OPEN := 4.5         # metres from every one of those spots at which y
 ##           and does not keep hitting a corner you are covering
 ## "novice" is a calibration opponent (not selectable): a casual human.
 const LEVELS := {
-	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "hand": 1.25, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4, "tactics": false},
-	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "hand": 0.95, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75, "tactics": true},
-	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "hand": 0.6, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0, "tactics": true},
-	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "hand": 1.05, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5, "tactics": false},
+	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "hand": 1.25, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "tactics": false},
+	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "hand": 0.95, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "tactics": true},
+	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "hand": 0.6, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "tactics": true},
+	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "hand": 1.05, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "tactics": false},
 }
 const AIM_DEPTH := {
 	"clear": 6.15, "lift": 5.88, "drop": 1.52, "net": 0.81, "block": 2.10,
-	"push": 3.55, "drive": 5.55, "kill": 2.20, "smash": 4.85, "slice": 4.19,
+	"push": 3.55, "drive": 5.55, "kill": 2.20, "smash": 4.85, "short_smash": 4.19,
 }
 
 var i := 1
@@ -163,7 +164,7 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 			kind = "smash"
 			t = 0.9 if opp_net else rng.randf_range(0.25, 0.6)
 		elif r < 0.85:
-			kind = "slice"
+			kind = "short_smash"
 			t = rng.randf_range(0.2, 0.55)
 		else:
 			kind = "drop"
@@ -206,7 +207,7 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 			kind = "clear"
 			t = rng.randf_range(0.4, 1.0)
 	# two-beat play, on top of the stroke chosen above; not while defending, jumping or putting it away
-	if cfg.tactics and not airborne and not (fast and h < Shots.HIGH + 0.1) and not kind in ["smash", "slice", "kill"]:
+	if cfg.tactics and not airborne and not (fast and h < Shots.HIGH + 0.1) and not kind in ["smash", "kill"]:
 		var away := -signf(ox) if absf(ox) > 0.3 else signf(tx)
 		if depth > PLAYS_DEEP and rng.randf() < minf(1.0, trick * 2.0):
 			kind = "drop"
@@ -256,7 +257,7 @@ func _corner_is_worn_out(x_side: float, you: Vector3) -> bool:
 const INTENT := {
 	"clear": "safe", "lift": "safe", "serve_long": "safe",
 	"drop": "soft", "net": "soft", "block": "soft", "serve_short": "soft",
-	"smash": "attack", "slice": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
+	"smash": "attack", "short_smash": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
 }
 var _pressed_flight := -1
 var _cord_flight := -1
@@ -311,7 +312,8 @@ func _rally(m: Match, a: Athlete, o: Athlete) -> void:
 	cmd.aim = aim_goal
 	var hp := home(side, o.pos)
 	_watch_shot(m)
-	if m.last_hitter == i or m.since_hit < cfg.reaction:
+	var react := minf(float(cfg.reaction), SERVE_REACTION) if m.serve_active else float(cfg.reaction)
+	if m.last_hitter == i or m.since_hit < react:
 		planned = false
 		replan = 0.0
 		_toward(a, hp)

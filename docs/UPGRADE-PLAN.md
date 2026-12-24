@@ -17,8 +17,9 @@ Tài liệu này là đặc tả triển khai chi tiết để nâng cấp **Jus
 | P1.4 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã sửa `_dive_decided_flight` 1 lần/đường cầu và chiến thuật chuỗi trong `src/ai.gd`. |
 | P2.1 | Một phần | chờ Long điền | Đã có `tools/analyze_press_log.py`; phần hiệu chuẩn bằng dữ liệu người chơi thật chưa xác nhận. |
 | P2.2 | Một phần | chờ Long điền | Đã gỡ Assist (chặng B) và xong ngắm tự do 2D, bỏ hạ cấp, mắc lưới thật, Net Cord, AI aim 2D, bỏ `Q` cho bỏ nhỏ/gài lưới (chặng C). Còn sai số thực thi, vòng bán kính động và nhãn nguyên nhân Practice (chặng D). |
-| P2.3 | Chưa làm | chờ Long điền | Chưa triển khai Practice Drills. |
-| P2.4 | Chưa làm | chờ Long điền | Chưa triển khai Replay Mode. |
+| P2.3 | Chưa làm | chờ Long điền | Đặc tả đã chốt đủ 3 bài, chuẩn bị triển khai. |
+| P2.4 | Chưa làm | chờ Long điền | Đặc tả chờ duyệt (chưa sửa `src/`). |
+| Đỡ giao ngắn (AI) | Đã có (NO-GO gate 11/12) | chờ Long điền | Đã thêm `SERVE_REACTION := 0.17` trong `src/ai.gd`; số đỡ giao đạt mốc (`Easy 36.3% / 0%`, `Medium 0% / 0%`, `Hard 0% / 0%`), nhưng lộ 1/493 ca lặp góc của `medium` trong `tests/regressions.gd`. |
 
 Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả tình trạng trước khi sửa.
 
@@ -337,7 +338,7 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
    - Một bộ duy nhất: `WINDOW_ASSIST` (`39`) → `WINDOW_ATTACK`, `TOL_EASY` (`0,115`) → `TOL`, xóa `TOL_NORMAL`.
 6. **AI (`src/ai.gd`):**
    - Giữ cách chọn cú và biến `t`; chỉ đổi cách ra điểm ngắm.
-   - `AIM_DEPTH`: `clear 6,15`; `lift 5,88`; `drop 1,52`; `net 0,81`; `block 2,10`; `push 3,55`; `drive 5,55`; `kill 2,20`; `smash 4,85`; `slice 4,19`.
+   - `AIM_DEPTH`: `clear 6,15`; `lift 5,88`; `drop 1,52`; `net 0,81`; `block 2,10`; `push 3,55`; `drive 5,55`; `kill 2,20`; `smash 4,85`; `short_smash 4,19`.
    - `ay = (lerp(0,6, HALF_L - 0,4, t) - 3,35K) / 3,35K`
    - `độ sâu = min((AIM_DEPTH + ay * (0,24 nếu net, còn lại 0,78)) * K, HALF_L - 0,45) + rand(±hand) * 0,5`; tối thiểu `0,3`.
    - Ngang: thay `rand(±err) * 0,7` bằng `rand(±hand)`, kẹp `±(HALF_W + 0,65)` ở cả 3 chỗ tính `tx`.
@@ -413,24 +414,130 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
 
 ### P2.3 — Practice Drills (Chế độ tập bài chuyên biệt)
 
+**Trạng thái:** Đặc tả đã chốt đủ 3 bài (Long duyệt 24/12/2026), chuẩn bị triển khai.
+
 **Mục tiêu:** Khắc phục đúng điểm yếu mà tác giả *just volleyball* thừa nhận khi mới phát hành (người mới chưa có bài tập riêng để luyện phản xạ từng kỹ thuật).
 
-**Thiết kế triển khai:**
-- Tận dụng engine `Match` hiện có, thêm chế độ `Drill` từ Menu với 3 bài tập ngắn (mỗi bài 10 quả, hiển thị số quả đạt / tổng):
-  1. **Đỡ đập (Smash Defense):** Máy đứng giữa sân liên tục nhảy đập vào 2 bên thân người chơi → luyện bấm Chuột phải (chặn) và Chuột trái (nâng thoát ép).
-  2. **Điều cầu 4 góc (Clear & Drop):** Máy phông đều → luyện điều chuột đánh sâu > 5 m (trái) và bỏ nhỏ < 2.2 m (phải).
-  3. **Giao cầu chuẩn (Serve Precision):** Luyện giao ngắn/cao/vút vào đúng ô chéo.
+**Thiết kế chung:**
+- Menu thêm hàng `TRAINING` với 3 bài: `SMASH DEFENSE`, `4 CORNERS`, `SERVE` (đặt ở `y ≈ 380–445`, đẩy khối `help` xuống `y ≈ 460–670` trong khung `1280×720`). Mỗi bài đúng **10 quả**.
+- HUD trong bài tập: bộ đếm quả `n/10`, số quả **"trả được"** (qua lưới, trong sân), số quả **"đúng vùng"** (chỉ tính khi đã trả được), vùng đích vẽ trực tiếp trên sân, và sau mỗi quả hiện một dòng lý do trượt. Hết bài hiện màn kết quả với `AGAIN` / `MENU`. `P` / `Esc` vẫn tạm dừng như trận thường.
+- Nhãn Practice (`echo.show_result`) **luôn bật** trong bài tập.
+- Quả đầu đặt người tập ở giữa sân; các quả sau người tập **tự chạy về** (tập hồi vị), không dịch chuyển tức thời. Máy đợi khoảng `1.2 s` và đợi người tập đứng dậy nếu vừa `dive` rồi mới phát quả kế tiếp.
+- Dùng chung vật lý, cửa sổ bấm, ngắm tự do 2D và luật như trận thật.
+- **Không** ghi `press_log.csv` (tránh dữ liệu lặp một kiểu làm lệch P2.1) và **không** ghi đè `settings.cfg`.
+- **Không** chạy chat, quip, hoặc slow-mo của trận trong bài tập. Không lưu kỷ lục, không mở khoá, không có mức độ khó riêng.
+
+**Bài 1 — Đỡ đập (`SMASH DEFENSE`):**
+- Máy đứng cách lưới `5.5 m`, giơ vợt khoảng `0.6 s` rồi đập. Phát xong máy **không đánh trả**, chấm theo điểm rơi.
+- Trình tự 10 quả:
+  - Quả 1–3: `half` (giảm lực), máy **đứng** đánh, luân phiên hai bên, đích sâu `3.5–4.0 m` (thời gian cầu xuống tới `1.2 m`: `0.51–0.52 s`).
+  - Quả 4–7: **nhảy đập** (`jump_smash`), bấm `jump` thật và đánh gần đỉnh (khoảng `0.3 s` sau khi bật, người chơi nhìn thấy máy đang trên không), luân phiên hai bên, đích sâu `4.0–4.5 m` (thời gian cầu xuống tới `1.2 m`: `0.39–0.43 s`).
+  - Quả 8–10: **nhảy đập** như trên, ngẫu nhiên trái, phải, vào người (theo seed của bài tập), đích sâu `4.0–4.5 m`.
+- Điều kiện **đúng vùng** (khi đã trả được): nhóm chuột phải (`block` / `drop` / `net`) rơi cách lưới `<= 3.0 m`, hoặc nhóm chuột trái (`lift` / `clear`) rơi `>= 5.0 m`.
+
+**Bài 2 — Bốn góc (`4 CORNERS`):**
+- Máy phát quả cao rơi không sâu quá `6.0 m` (đứng giữa sân chỉ thấy sàn nhà tới khoảng `6.1 m`). Quả 1–5 về giữa nửa sân; quả 6–10 lệch trái/phải `1.5 m` để buộc di chuyển. Phát xong máy **không đánh trả**, chấm theo điểm rơi.
+- Mỗi quả sáng một góc bên sân đối phương: trước-trái, trước-phải (độ sâu `<= 2.2 m`), sau-trái, sau-phải (độ sâu `>= 5.0 m`), với `|x| >= 1.0 m`. Mỗi góc xuất hiện ít nhất 2 lần trong 10 quả.
+- Điều kiện **đạt**: phải đúng **cả vùng lẫn loại cú** — góc trước đánh bằng chuột phải, góc sau đánh bằng chuột trái (vì cú đánh đi đúng chỗ ngắm, chuột trái ngắm sát lưới vẫn rơi đúng góc trước nhưng ngoài đời sẽ biếu đối thủ đập).
+
+**Bài 3 — Giao cầu (`SERVE`):**
+- Luân phiên ô phải/trái. Trình tự 10 quả: 4 giao ngắn (chuột phải), 3 giao cao (chuột trái), 3 giao vút (E). Máy không đỡ.
+- Vùng đích đổi mỗi quả: sát chữ T (`|x|` trong `[0.25, 1.3]`) hoặc sát biên (`|x|` trong `[1.8, 3.0]`).
+- Độ sâu vùng đích:
+  - Giao ngắn: `2.44–2.70 m` (dải `Stroke.serve_target` cho phép: `2.44–2.98 m`).
+  - Giao cao: `>= 7.0 m` (dải `Stroke.serve_target` cho phép: `6.29–7.90 m`).
+  - Giao vút: `>= 6.5 m` (dải `Stroke.serve_target` cho phép: `5.84–7.72 m`).
+  - Biên ngang `Stroke.serve_target` cho phép: `|x|` trong `[0.23, 3.01] m` (`HALF_W - 0.10 = 3.008 m` với `K = 1.2`).
+
+**Kiến trúc kỹ thuật (đã chốt với Long):**
+- Tạo file simulation thuần `src/drill.gd`: không đọc node render, mọi ngẫu nhiên dùng RNG gieo từ `(bài, lần chơi)` để giữ 100% deterministic.
+- Máy phát đi đúng đường cú đánh thật: dựng `pose`, gọi `Stroke.launch()` rồi commit qua `Match._commit_shot()` (giống `_serve_contact` trong `src/match_sim.gd`), tuyệt đối không tự gán vận tốc cầu. Ở quả 4–10 của Bài 1, bấm `jump` thật cho máy bật lên rồi đánh gần đỉnh (`~0.3 s` sau khi bật).
+- `Match` của bài tập đặt `target_score = 30` (không lấy số điểm trong cài đặt để trận không tự kết thúc giữa bài), đặt `server = 0` và `score[0] = <số thứ tự quả>` trước mỗi quả (để `award()` không đổi quyền giao và `lane_x(0)` / `bounds_for(0)` luân phiên ô giao đúng luật mà không giảm điểm).
+- Chặn `Match.tick()` tự gọi `reset_serve()` sau `1.9 s` kể từ `award()` khi ở chế độ bài tập mà không đổi luật hay luồng trận thường.
+- **Lý do trượt 1 dòng:** không thêm hàm vào `src/outcome.gd` và không làm gì của P2.2 Chặng D. Chạm và trượt cửa sổ bấm vẫn dùng `Outcome`; `src/drill.gd` đổi sẵn `reason` từ signal `scored(winner, reason)` (`"OUT"`, `"NET"`, `"OWN SIDE"`) sang tiếng Việt và thêm `"Sai vùng"` / `"Sai nút"`.
+- Trong `src/game.gd`: mọi lần đổi `Match` đi qua `new_match(reason)`; bỏ qua kiểm tra `hud_mismatch` trong `_process` khi đang ở bài tập; `_dump_log()` không ghi `press_log.csv`, không gọi `_save_prefs()`; tắt `hud.chat()`, quip và `_begin_slowmo()`; thêm tham số CLI `--drill=<tên>` gọn như `--demo` để chụp ảnh nghiệm thu.
+
+**Nghiệm thu:**
+- Thêm test vào `tests/regressions.gd` (giữ nguyên 12 bộ trong gate), viết test trước thấy FAIL rồi mới code:
+  - Với mỗi bài: bot bấm chuẩn **bằng `Command` qua cửa sổ bấm thật** (không gán thẳng kết quả) đạt `10/10`; không bấm đạt `0/10`. Nếu bot không đạt `10/10` thì báo số đo, không tự nới vùng/cửa sổ hay giảm tốc độ cầu.
+  - Cùng seed và input cho cùng kết quả; `press_log` không tăng thêm dòng.
+  - Bài 2: đánh đúng vùng nhưng sai nút không được tính đạt.
+- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới `14/24`.
+- Chụp ảnh từng bài ở cả **Gym** và **Nationals** (`--drill=`, `--shots`, `--out`) và chụp ảnh **Menu**: nhân vật không bị cắt khỏi khung, chữ không che sân, khối `help` trên menu không bị cắt.
 
 ---
 
 ### P2.4 — Replay Mode gọn nhẹ (Tiền đề cho Online PvP)
 
-**Mục tiêu:** Tận dụng triệt để kiến trúc deterministic 120 Hz đã có.
+**Trạng thái:** Đặc tả chờ duyệt (chưa sửa `src/`).
 
-**Thiết kế triển khai:**
-- Ghi nhận một struct gọn mỗi trận: `{seed, level, points, venue, first_server, ticks: [[tick, c0_packed, c1_packed], ...]}` (chỉ lưu các tick có thay đổi input hoặc pulse — 1 trận 5 phút chỉ nặng ~5–15 KB).
-- Phát lại bằng cách khởi tạo lại `Match` với cùng `seed` và bơm lại `Command` theo từng `sim_tick`.
-- Hỗ trợ nút tua chậm (`0.25x` / `0.5x`) và xoay góc camera — cực kỳ hữu ích để người chơi tự xem lại highlight (như *just volleyball*) và cho dev debug animation/hitbox.
+**Mục tiêu:** Tận dụng kiến trúc simulation deterministic 120 Hz để xem lại trận vừa chơi theo từng pha cầu, hỗ trợ tua chậm, bước từng tick và đổi góc máy.
+
+**Thiết kế:**
+- Thêm nút `WATCH REPLAY` ở màn hình hết trận (`_end` trong `src/hud.gd`). Chỉ giữ bản ghi của **trận vừa xong trong RAM**, không ghi file, không chia sẻ, không chỉnh sửa replay.
+- Xem theo pha cầu như truyền hình: mở ngay ở **pha cuối**; phím **Trái / Phải** chuyển pha; HUD hiện rõ `"pha 7/32, tỷ số, số cú"`.
+- Điều khiển phát lại:
+  - `Space`: dừng / chạy.
+  - `1`, `2`, `3`: tốc độ `0.25x`, `0.5x`, `1x`.
+  - `.` (dấu chấm): bước đúng **1 tick** khi đang dừng (để soi hitbox / điểm chạm).
+  - `Esc`: thoát về màn hình hết trận.
+  - Dải gợi ý phím cố định ở đáy màn hình.
+- `C` đổi **4 góc máy cố định** (dùng sẵn `cam.override` trong `src/camera_rig.gd`, không có camera tự do):
+  1. **Sau lưng người chơi** (như lúc chơi, `cam.override = []`).
+  2. **Ngang sân** (thấy độ cao qua lưới `1.55 m` và điểm chạm).
+  3. **Sau lưng đối thủ**.
+  4. **Trên cao** (thấy toàn sân và vị trí đứng).
+
+**Kiến trúc kỹ thuật (đã đối chiếu mã nguồn):**
+- `Match` (`src/match_sim.gd`) không có ngẫu nhiên nên **không cần seed**. Ghi `points`, `first_server` và `Command` của **cả hai người** theo `sim_tick` (chỉ ghi khi `move`/`aim` đổi hoặc có pulse `jump_press`/`dive`/`hit`/`hit_mod`). Khi phát lại **không chạy AI**.
+- **Ghi bản sao trước `m.tick()`:** `Match.tick()` tự sửa `Command` tại chỗ (xóa `sc.hit = ""` trong `Phase.SERVE`, xóa `cmds[server].dive = false` trong `SERVE`/`TOSS`), nên phải chụp bản sao trước khi gọi `m.tick(c0, c1)`.
+- **Ghi sự kiện hủy lệnh ngoài tick:** `_pause()` (kể cả khi mất focus `NOTIFICATION_*_FOCUS_OUT`) gọi `m.cancel_pending(0, "pause")` ngoài `m.tick()` (xóa `dive_wait`, `jump_request`, `wins[0]`, `serve_cmd`, `swing_charging`/`swinging`). Phải ghi thành sự kiện gắn `sim_tick` và phát lại đúng vị trí để replay không bị lệch.
+- **Đếm theo `sim_tick`, không theo frame:** Hitstop bỏ qua `m.tick()` trong `_physics_process`, nên mọi bản ghi và con trỏ phát lại neo theo `m.sim_tick`.
+- **Nhảy tới pha N:** tạo `Match` mới, chạy `tick()` tới đầu pha N khi **chưa nối tín hiệu** (không phát tiếng, không hiệu ứng), sau đó mới nối tín hiệu hiển thị/âm thanh. Đo trên Mac: mô phỏng lại trận 2–3 phút mất khoảng `0.2–0.3 s` (web chưa đo).
+- **Cách ly trạng thái trận thật & watchdog:**
+  - Khi xem lại: không ghi `press_log.csv`, không chạy `hud.chat()`, không bật `_begin_slowmo()` tự động.
+  - Thoát về màn hình hết trận: đặt lại `Engine.time_scale = 1.0`, khôi phục trận đã kết thúc (kết quả, thống kê, `log_written`) mà không gọi `_dump_log()` lại.
+  - Cập nhật watchdog `_watch_score()` và kiểm tra `hud_mismatch` trong `src/game.gd` để việc tạo `Match` replay và nhảy pha không ghi nhầm `untracked_new_match`, `score_decreased_in_place` hay `hud_mismatch` vào `reset_log`.
+- **Dung lượng thực tế trong RAM:** Mốc cũ "5–15 KB/trận" là quá thấp — đo thực tế có khoảng **11–17 nghìn lần đổi command mỗi trận**; vì chỉ giữ 1 trận vừa xong trong RAM nên không vấn đề, nhưng khi triển khai cần đo và báo dung lượng thật.
+
+**Lưu ý hình học 2 sân cho 4 góc máy (đã đối chiếu `src/arena.gd`):**
+- **Sau lưng đối thủ (`z < 0`):** tường sau Gym ở `z = -13.8 m` (cửa/thảm `-13.46 m`), khán đài sau Nationals bắt đầu ngay ở `z = -13.0 m`. Góc máy này phải đặt phía trước `z = -13.0 m` (ví dụ `z ≈ -12.4 m`, `y ≈ 5.8 m`) để không bị tường Gym hay khán đài Nationals che.
+- **Ngang sân (`x`):** biển quảng cáo Nationals ở `|x| = 8.4 m` (cao `1.12 m`), khán đài Gym bắt đầu ở `|x| = 9.3 m`. Đặt trong khoảng `|x| ≈ 8.1 m`, `y ≈ 2.2–2.6 m`, `z = 0` để nhìn thẳng ngang lưới không bị biển/khán đài chắn.
+- **Trên cao (`y`):** đèn trần Gym ở `y = 15.8 m` (có bóng ngay tại `(0, 15.8, 0)`), trần nhà ở `16.2 m`. Đặt thấp hơn `15.5 m` (ví dụ `(0, 14.8, 0.6)` nhìn `(0, 0, 0)`, lệch nhẹ `z` để tránh gimbal lock của `look_at`).
+
+**Nghiệm thu:**
+- Test trong `tests/regressions.gd`:
+  - Ghi một trận có tạm dừng (lúc đang chờ chạm cầu trong rally và lúc đang tung giao `TOSS`) rồi phát lại: tỷ số, số tick và hash trạng thái cuối trận trùng khớp 100%.
+  - Nhảy thẳng tới pha N cho trạng thái giống hệt phát tuần tự từ đầu tới pha N.
+  - Xem replay xong: kết quả trận, `press_log`, `settings` không đổi.
+- Chụp ảnh đủ **4 góc máy ở cả hai sân** (Gym và Nationals): tường, khán giả, biển quảng cáo, nóc/đèn trần không che cầu hay nhân vật.
+- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới `14/24`.
+- Báo cáo sau khi làm: file đã đổi, dòng `GATE` và `x/24`, thời gian nhảy pha và dung lượng RAM đo được, đường dẫn ảnh, phần chưa kiểm được (ví dụ bản web), checklist 1–2 phút.
+
+**Không làm:** commit/push/deploy; lưu hay chia sẻ file; online; camera tự do; chỉnh sửa replay.
+
+---
+
+## Sửa lỗi: CPU Easy và Medium không đỡ được quả giao ngắn
+
+**Hiện trạng & nguyên nhân (đã đối chiếu code):**
+- Ở `src/match_sim.gd` (`reset_serve`), người đỡ đứng cách lưới `Court.SERVE_Z = 4.08 m`. Trong `src/ai.gd` (`think`), bên đỡ đứng yên suốt pha `SERVE`/`TOSS`, rồi khi cầu rời vợt vào `_rally()` lại tiếp tục chờ hết `cfg.reaction` (`Easy = 0.55 s`, `Medium = 0.32 s`) trong khi `_toward(a, hp)` vẫn giữ người ở `4.08 m`.
+- Quả giao ngắn rơi ở `~2.44–2.98 m` sau lưới nên thời gian bay ngắn; hết độ trễ phản xạ, `Easy` (tốc độ `0.68`) và phần lớn trường hợp của `Medium` (`0.82`) không kịp chạy lên và trượt với `miss reach`.
+
+**Cách sửa:**
+- Chỉ sửa `src/ai.gd` (`_rally()`): thêm hằng số `const SERVE_REACTION := 0.17` và dùng `var react := minf(float(cfg.reaction), SERVE_REACTION) if m.serve_active else float(cfg.reaction)` thay cho `cfg.reaction` trong điều kiện chờ trước khi lập kế hoạch.
+- Không đổi `AI.LEVELS`, không đổi phản xạ/tốc độ rally, không đổi vật lý cầu, luật, vị trí xuất phát (`reset_serve`), hay sức mạnh của `Hard` (vì `Hard` vốn có `reaction = 0.17`, `minf(0.17, 0.17) == 0.17`). Không thêm flag hay chế độ phụ; giữ 100% deterministic.
+
+**Lý do chọn cách này:**
+- Đúng với cầu lông thực tế: khi đỡ giao, người chơi đang tập trung nhìn tay người giao và sẵn sàng xuất phát ngay, không bị bất ngờ như giữa rally.
+- Thay đổi nhỏ nhất (2 dòng ở đúng gốc `m.serve_active`), không cần đẩy vị trí đứng lên sát lưới nên tránh nguy cơ làm `Easy` hỏng thêm quả giao cao.
+
+**Tiêu chí nghiệm thu (chờ Long chốt số):**
+- Đo headless 40 trận (`s = 0..39`, `Match.new(21, s % 2)`, giao `AI.new(0, "hard", s*7+1)`, đỡ `AI.new(1, level, s*7+3)`), tính tỷ lệ người giao ăn điểm `"SERVICE IN"`:
+  - Giao ngắn không đỡ được: `Easy <= 40%`, `Medium <= 15%`, `Hard = 0%`.
+  - Giao cao không đỡ được: `Easy <= 55%`, `Medium <= 5%`, `Hard = 0%`.
+- Thang độ khó trong `tests/sim.gd` (`easy > medium >= hard` trước cùng `novice`) vẫn đúng; báo số trước và sau.
+- Viết test tái hiện trong `tests/regressions.gd` thấy FAIL trước khi sửa và PASS sau khi sửa; `bash tools/gate.sh` đạt `GATE 12/12 PASS`, `cases >= 14/24`.
 
 ---
 

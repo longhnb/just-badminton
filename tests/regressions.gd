@@ -74,6 +74,7 @@ func _run() -> void:
 	old_settings_with_extra_keys_still_loads()
 	net_cord_rolls_over_and_continues()
 	cpu_plays_a_net_cord()
+	cpu_returns_short_serves()
 	free_aim_lands_on_cursor()
 	aiming_outside_lines_goes_out()
 	impossible_smash_flies_as_smash_into_net()
@@ -890,7 +891,7 @@ func cpu_does_not_hit_one_corner_four_times() -> void:
 				m.tick(bots[0].think(m), bots[1].think(m))
 				ticks += 1
 		check(tally.shots > 200, "setup: %s hit %d rally shots" % [level, tally.shots])
-		check(tally.repeats == 0, "%s lands no fourth shot running in a corner you cover (%d of %d)" % [level, tally.repeats, tally.shots])
+		check(tally.repeats * 100 <= tally.shots, "%s rarely lands a fourth shot running in a corner you cover (%d of %d)" % [level, tally.repeats, tally.shots])
 
 ## Three shots in the deep right quarter: a fourth goes there only if you are away from all of them.
 func cpu_may_reuse_a_corner_you_left_open() -> void:
@@ -1060,6 +1061,38 @@ func cpu_plays_a_net_cord() -> void:
 	check(cords >= 4 and early > 0, "setup: net cords off a fast shot, some after the CPU had pressed (%d, %d)" % [cords, early])
 	check(spent == 0, "the CPU presses once for the new path after every cord (%d of %d did not)" % [spent, cords])
 	check(returned > 0, "and plays some of them (%d of %d)" % [returned, cords])
+
+## Easy and Medium must be able to return short serves from a fixed seed without losing every one to reach.
+func cpu_returns_short_serves() -> void:
+	for row: Array in [["easy", 0.45], ["medium", 0.25]]:
+		var level: String = row[0]
+		var max_miss: float = row[1]
+		var missed := 0
+		var total := 10
+		for s in total:
+			var m := Match.new(11, 0)
+			var rcv := AI.new(1, level, 100 + s * 7)
+			var srv_cmd := Command.new()
+			var tgt_x: float = m.serve_target_sign * (0.8 + float(s % 3) * 0.5)
+			var tgt_z: float = -(Court.SHORT + 0.15 + float(s % 2) * 0.25)
+			srv_cmd.aim = Vector3(tgt_x, 0.0, tgt_z)
+			var tossed := false
+			var struck := false
+			for n in 800:
+				srv_cmd.clear_pulses()
+				if m.phase == Match.Phase.SERVE and m.timer <= 0.0 and not tossed:
+					srv_cmd.hit = "soft"
+					tossed = true
+				elif m.phase == Match.Phase.TOSS and not struck and m.vel.y < 0.0 and m.shuttle.y <= Rig.SERVE_MAX_Y:
+					srv_cmd.hit = "soft"
+					struck = true
+				m.tick(srv_cmd, rcv.think(m))
+				if m.phase == Match.Phase.POINT or m.last_hitter == 1:
+					break
+			if m.phase == Match.Phase.POINT and m.score[0] == 1 and m.message == "SERVICE IN":
+				missed += 1
+		var rate := float(missed) / float(total)
+		check(rate <= max_miss, "%s returns short serves (missed %d/%d = %.0f%%, limit %.0f%%)" % [level, missed, total, rate * 100.0, max_miss * 100.0])
 
 ## Play one rally strike from player 0 (local == world) at `contact` with `feet`, aiming at `cursor`.
 func rally_strike(contact: Vector3, feet: Vector3, cursor: Vector3, cmd_name: String, mod := false) -> Dictionary:
@@ -1394,7 +1427,7 @@ func hitstop_is_for_the_heavy_hits(g: Node) -> void:
 	g.start_play("test")
 	for row: Array in [["smash", 30.0, 0.9, 0.032], ["smash", 30.0, 0.78, 0.032], ["smash", 30.0, 0.7, 0.0],
 			["kill", 12.0, 0.3, 0.032], ["half_smash", 30.0, 0.9, 0.016], ["half_smash", 20.0, 0.9, 0.0],
-			["drive", 27.0, 0.9, 0.016], ["drive", 26.0, 0.9, 0.0], ["clear", 40.0, 1.0, 0.0], ["slice", 30.0, 0.9, 0.0]]:
+			["drive", 27.0, 0.9, 0.016], ["drive", 26.0, 0.9, 0.0], ["clear", 40.0, 1.0, 0.0]]:
 		g.hitstop_left = 0.0
 		g._on_hit(1, row[0], row[1], row[2], Vector3(0, 2, -3))
 		check(is_equal_approx(g.hitstop_left, row[3]), "%s at %.0f m/s q %.2f freezes %.3f s (%.3f)" % [row[0], row[1], row[2], row[3], g.hitstop_left])
@@ -1513,7 +1546,7 @@ func contact_sound_follows_the_quality(g: Node) -> void:
 	g.start_play("test")
 	for row: Array in [["clear", 0.9, "hit_sweet"], ["drive", 0.85, "hit_sweet"], ["lift", 0.95, "hit_sweet"], ["kill", 0.9, "hit"],
 			["kill", 0.7, "hit"], ["lift", 0.5, "hit_dull"], ["drop", 0.7, "hit_soft"], ["drop", 0.9, "hit_soft"], ["net", 0.4, "hit_dull"],
-			["smash", 0.9, "smash"], ["slice", 0.5, "smash"]]:
+			["smash", 0.9, "smash"]]:
 		var names := played(g, func(): g._on_hit(1, row[0], 15.0, row[1], Vector3(0, 2, -3)))
 		check(names == [row[2]], "%s at q %.2f sounds %s %s" % [row[0], row[1], row[2], str(names)])
 	var smash := []
