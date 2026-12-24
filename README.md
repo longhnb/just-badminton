@@ -17,7 +17,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Đánh sâu (phông / nâng) | Chuột trái hoặc `J` |
 | Đánh ngắn (bỏ nhỏ / chặn) | Chuột phải hoặc `K` |
 | Tấn công (đập / drive / đẩy) | `E` |
-| Cắt cầu / nửa lực | Giữ `Q` khi bấm cú đánh |
+| Đập nửa lực | Giữ `Q` khi bấm cú đập |
 | Giao cầu | Bấm để tung, bấm lần nữa để đánh: trái = giao cao, phải = giao ngắn, `E` = giao vút. Ngắm vào ô chéo |
 | Bảng thống kê | giữ `Tab` |
 | Cụm phím sáng góc trái dưới | `H` ẩn/hiện |
@@ -46,7 +46,7 @@ Cú được chọn từ **nút bạn bấm, độ cao chạm cầu, khoảng c�
 | | Cầu cao trước người, không phải trái tay | **Smash** (tư thế xấu: nửa lực) |
 | | Còn lại | Drive |
 
-Giữ `Q` khi bấm: đập thành đập nửa lực, bỏ nhỏ/gài lưới thành cú cắt. Cú nào không thể đánh được từ vị trí đó thì game hạ xuống drive hoặc lift.
+Giữ `Q` khi bấm: đập thành đập nửa lực. Các cú khác không đổi. Game không đổi cú giúp bạn: cú không thể qua lưới tới chỗ bạn ngắm thì vẫn đánh và rúc lưới (`NET`), ngắm ra ngoài vạch thì cầu ra ngoài (`OUT`).
 
 **Cầu chạm băng lưới:** cầu đi đủ nhanh (trên 3,5 m/s) mà cắt đúng mép băng thì lăn qua, rơi sát lưới bên kia và pha cầu tiếp tục. Thấp hơn hoặc chậm hơn là `NET`.
 

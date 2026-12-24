@@ -23,7 +23,7 @@ Bạn là **Senior Game Developer & Systems Architect** chuyên thiết kế gam
   - Không kết luận "AI quá khó" chỉ vì 1 trận thua khi chưa kiểm tra người chơi đang chọn mức nào (`Easy`/`Medium`/`Hard`) và đang ngắm ở đâu.
 - **Lỗi `OUT` / `NET` / `Net Cord`:**
   - Đích thiết kế là P2.2 trong `docs/UPGRADE-PLAN.md`. Công thức và ngưỡng chỉ nằm ở đó.
-  - Khi bảng trạng thái còn ghi P2.2 "chưa làm": code vẫn có `Assist ON/OFF`, độ sâu còn khóa quanh `DEPTH[kind]`, cú bất khả thi còn hạ xuống `drive` hoặc `lift`. Không coi đó là bug, không tự gỡ; chỉ làm khi đặc tả P2.2 đã được duyệt.
+  - Hiện trạng P2.2 (xong chặng C, chưa làm chặng D): đã gỡ hẳn `Assist ON/OFF`, đã bật ngắm tự do 2D theo con trỏ, bỏ chuỗi hạ cấp và bật mắc lưới thật / Net Cord. Sai số thực thi theo chất lượng chạm, bán kính vòng ngắm động và nhãn nguyên nhân lỗi Practice chưa triển khai (thuộc chặng D); không coi phần chưa làm của chặng D là bug hay tự thêm trước khi Long duyệt chơi thử chặng C.
   - Giữ nguyên tắc: lỗi đến từ vật lý và lựa chọn của người chơi, và luật áp dụng như nhau cho người lẫn máy sau P2.2.
 
 ## 4. Chốt 4 — Deterministic 120 Hz & Tách lớp tuyệt đối

@@ -6,7 +6,7 @@ extends Control
 ##  - the tap flash and the outcome text are timestamps read at draw time, not state mutated in _process
 ##  - labels follow the game's keycode bindings (see input_map.gd), so AZERTY is mirrored correctly
 @export var listen_directly: bool = false     # the game feeds it through input_map.gd; true is for the standalone demo
-@export var show_modifier: bool = true        # Q is a real binding (cut / half power)
+@export var show_modifier: bool = true        # Q is a real binding (half-power smash)
 @export var show_result: bool = false         # practice only
 @export var bottom_offset: float = 0.0
 @export var margin_left: float = 18.0

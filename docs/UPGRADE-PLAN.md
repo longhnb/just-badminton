@@ -16,7 +16,7 @@ Tài liệu này là đặc tả triển khai chi tiết để nâng cấp **Jus
 | P1.3 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã thêm `hit_sweet`, `hit_dull`, `whiff`, `squeak`, `crowd_cheer` trong `src/sfx.gd` và `src/game.gd`. |
 | P1.4 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã sửa `_dive_decided_flight` 1 lần/đường cầu và chiến thuật chuỗi trong `src/ai.gd`. |
 | P2.1 | Một phần | chờ Long điền | Đã có `tools/analyze_press_log.py`; phần hiệu chuẩn bằng dữ liệu người chơi thật chưa xác nhận. |
-| P2.2 | Đặc tả chờ duyệt | chờ Long điền | Riêng cơ chế Net Cord đã có trong `src/match_sim.gd`. `Assist ON/OFF` vẫn còn trong code và menu. |
+| P2.2 | Một phần | chờ Long điền | Đã gỡ Assist (chặng B) và xong ngắm tự do 2D, bỏ hạ cấp, mắc lưới thật, Net Cord, AI aim 2D, bỏ `Q` cho bỏ nhỏ/gài lưới (chặng C). Còn sai số thực thi, vòng bán kính động và nhãn nguyên nhân Practice (chặng D). |
 | P2.3 | Chưa làm | chờ Long điền | Chưa triển khai Practice Drills. |
 | P2.4 | Chưa làm | chờ Long điền | Chưa triển khai Replay Mode. |
 
@@ -87,11 +87,11 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
 - Ngoài ra, `plan_shot` chỉ mô phỏng ý đồ `"safe"` (chuột trái) và không phản ánh trạng thái giữ `Q` (cắt cầu / đập nửa lực) khi cầu đang tới.
 
 **Thiết kế triển khai:**
-1. Trong `src/stroke.gd`, tách phần tính tọa độ đích khỏi `launch()` thành một hàm thuần `resolve_target(kind: String, aim: Vector2, q: float, hand: String, cut: bool, service_side := 0) -> Vector3`.
+1. Trong `src/stroke.gd`, tách phần tính tọa độ đích khỏi `launch()` thành một hàm thuần `resolve_target(kind: String, aim: Vector2, q: float, hand: String, cut: bool, service_side := 0) -> Vector3`. (P2.2 đã bỏ hàm này và cờ `cut`: điểm rơi = con trỏ, `Q` chỉ còn đổi cú đập.)
 2. Cả `Stroke.launch()` lẫn `Match.plan_shot()` đều gọi đúng `Stroke.resolve_target(...)` — đảm bảo không bao giờ lệch công thức.
 3. Trong `Match.plan_shot(i: int, cursor: Vector3, mod_held := false)`:
    - Nếu đang trong `RALLY` và `Stroke.pose()` hợp lệ, dùng chính `s.q`, `s.hand` để truyền vào `Stroke.resolve_target`.
-   - Truyền `binder.q_held` từ `game.gd` / `court_markers.gd` để khi người chơi giữ `Q`, nhãn trên vòng ngắm phản ánh đúng cú nửa lực / cắt cầu.
+   - Truyền `binder.q_held` từ `game.gd` / `court_markers.gd` để khi người chơi giữ `Q`, nhãn trên vòng ngắm phản ánh đúng cú đập nửa lực.
    - Giữ gọn hiển thị (không nhồi 3 vòng ngắm cùng lúc lên sân gây rối mắt): vòng hồng chính vẫn thể hiện đích của cú chuẩn (`safe`), chỉ cập nhật nhãn khi trạng thái thực sự thay đổi.
 
 **Kiểm thử & Nghiệm thu:**
@@ -308,6 +308,7 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
    - Giao cầu giữ nguyên `serve_target`: vẫn dùng `DEPTH` của 3 cú giao, vẫn vào đúng ô chéo, không có sai số.
 2. **Chọn cú:**
    - `Stroke.choose()` giữ nguyên. Bỏ chuỗi hạ cấp `smash -> drive -> lift` và `short_lift`.
+   - `Q` chỉ còn tác dụng với cú đập (đập nửa lực). Bỏ cú cắt của `drop` và `net` (cờ `cut`, cột `cut` trong CSV, nhãn "Ve cắt" / "Cắt bỏ nhỏ" / "Vê lưới"): khi điểm rơi = con trỏ, ngắm ngắn (dưới 3 m) thì có `Q` hay không cầu bay gần như trùng nhau; ngắm sâu thì `Q` chỉ làm cầu bổng và chậm hơn, việc của chuột trái. Long duyệt ngày 24/12/2026.
 3. **`Solver.solve()` và `refly()`:**
    - `Solver.solve()` dò góc phóng từ phẳng lên, bước `0,32/d` (`d` = khoảng cách ngang tới đích):
      - Góc đầu = `max((rise - p.y)/d, (margin - p.y)/n)` như hiện nay, nhưng không vượt góc tối đa.
@@ -354,7 +355,8 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
    - `medium-medium` và `hard-hard` có **15–22%** số điểm kết thúc bằng `OUT`/`NET`, **không** tính điểm kết thúc ngay ở cú giao.
    - Bản thử (48 trận mỗi cặp): `17,4%` và `17,0%`; Net Cord `1,5–3,8` lần mỗi 100 điểm.
 9. **Giới hạn đã biết:**
-   - Chạm cầu cách lưới dưới khoảng `0,5 m` mà nâng rất sâu thì cầu có thể rơi ngắn `1–2 m`.
+   - Nâng cầu (`lift`) chỉ cần qua mép lưới `0,14 m` như `drop`/`block` (trước là `0,74`). Trước đó nâng từ sát lưới bị đẩy lên quá cao: rơi ngắn `1–2 m`, hoặc `2,1–2,8 s` mới xuống lại tầm đập, trong khi ngoài đời khoảng `1,6 s`. Long duyệt 24/12/2026.
+   - Chạm cầu cách lưới dưới khoảng `0,3 m` mà nâng rất sâu thì cầu vẫn rơi ngắn: chạm càng thấp, càng sát lưới thì càng ngắn.
 
 **Thứ tự làm (hết mỗi chặng phải dừng, báo cáo, chờ Long trả lời):**
 
@@ -379,7 +381,7 @@ Viết test trong tests/regressions.gd trước và cho thấy nó fail, rồi m
 - Q + E và E cùng điểm ngắm có đường bay khác nhau; không cú nào bay về sân nhà.
 Test cũ phải đổi theo luật mới:
 - tests/paths.gd, test_downgrade_is_reported_as_what_happened: 3 kiểm tra "smash -> drive" đổi thành smash thật và NET.
-- tests/paths.gd, `test_q_pairs`: hai cú nay có cùng điểm rơi, nên dòng "Q changes the flight" so vận tốc `m.vel` ngay lúc đánh thay cho `landing`.
+- tests/paths.gd, `test_q_pairs`: hai cú nay có cùng điểm rơi, nên dòng "Q changes the flight" so vận tốc `m.vel` ngay lúc đánh thay cho `landing`. Chỉ cặp `E` / `Q + E` phải khác nhau; hai cặp chuột phải (`drop`, `net`) phải giống hệt.
 - accept.gd, cases.gd, regressions.gd: launch()/tick() nhận Vector3 thay Vector2, resolve_target không còn.
 - accept.gd "every intent lands legally": đổi thành "rơi đúng con trỏ hoặc mắc lưới".
 - Test so sánh solver: viết lại hàm đối chiếu theo luật mục 3.

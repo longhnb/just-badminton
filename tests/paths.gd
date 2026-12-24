@@ -78,6 +78,7 @@ func run(m: Match, events: Dictionary, ticks := 140, aim := Vector3(0.6, 0, -5.4
 	m.hit.connect(func(i, k, s, q, at): hits[0] += int(i == 0))
 	var vel_changes := 0
 	var swing_at_contact := -1.0
+	var launch_vel := Vector3.ZERO
 	var lights := []
 	var last_vel := m.vel
 	for t in ticks:
@@ -94,9 +95,10 @@ func run(m: Match, events: Dictionary, ticks := 140, aim := Vector3(0.6, 0, -5.4
 		last_vel = m.vel
 		if swing_at_contact < 0.0 and m.last_hitter == 0 and m.ath[0].swing_hit:
 			swing_at_contact = m.ath[0].swing_t        # first tick after the commit: the stroke phase the view will draw
+			launch_vel = m.vel
 		if m.phase == Match.Phase.POINT or m.phase == Match.Phase.OVER:
 			break
-	var out := {"m": m, "hits": hits[0], "vel_changes": vel_changes, "lights": lights}
+	var out := {"m": m, "hits": hits[0], "vel_changes": vel_changes, "lights": lights, "launch_vel": launch_vel}
 	if swing_at_contact >= 0.0:
 		out["swing_at_contact"] = swing_at_contact
 	return out
@@ -144,36 +146,40 @@ func test_branches() -> void:
 	branch("block (soft vs smash)", "soft", false, Vector3(0.18, 1.19, 3.7), Vector3(0, 0, 4.12), "block", Vector3(0, -6, 16), true)
 	branch("lift (safe vs smash)", "safe", false, Vector3(0.18, 1.19, 3.7), Vector3(0, 0, 4.12), "lift", Vector3(0, -6, 16), true)
 	branch("block keeps priority with Q", "soft", true, Vector3(0.18, 1.19, 3.7), Vector3(0, 0, 4.12), "block", Vector3(0, -6, 16), true)
-	branch("cut drop", "soft", true, Vector3(0.18, 2.00, 4.0), Vector3(0, 0, 4.42), "drop")
-	branch("cut net", "soft", true, Vector3(0.18, 1.35, 0.85), Vector3(0, 0, 1.27), "net")
+	branch("drop with Q", "soft", true, Vector3(0.18, 2.00, 4.0), Vector3(0, 0, 4.42), "drop")
+	branch("net with Q", "soft", true, Vector3(0.18, 1.35, 0.85), Vector3(0, 0, 1.27), "net")
 	branch("backhand clear", "safe", false, Vector3(-0.70, 1.95, 4.0), Vector3(0, 0, 4.42), "clear", Vector3(0, -3.0, 3.0), false, false, "BH")
 	branch("around the head", "safe", false, Vector3(-0.36, 1.95, 4.0), Vector3(0, 0, 4.42), "clear", Vector3(0, -3.0, 3.0), false, false, "ATH", 22, 6)
 	branch("jump smash (attack)", "attack", false, Vector3(0.18, 2.60, 4.0), Vector3(0, 0, 4.42), "jump_smash", Vector3(0, -3.0, 3.0), false, true, "", 40, 28)
 	branch("jump smash (safe)", "safe", false, Vector3(0.18, 2.60, 4.0), Vector3(0, 0, 4.42), "jump_smash", Vector3(0, -3.0, 3.0), false, true, "", 40, 28)
 	branch("half in the air (safe+Q)", "safe", true, Vector3(0.18, 2.60, 4.0), Vector3(0, 0, 4.42), "half", Vector3(0, -3.0, 3.0), false, true, "", 40, 28)
 
-func test_backhand_cut() -> void:
+func test_backhand_drop_ignores_q() -> void:
 	var m := scene(Vector3(-0.70, 1.95, 4.0), Vector3(0, 0, 4.42), Vector3(0, -3, 3), 22, false)
 	run(m, {6: [ev_key(KEY_Q, true), click("soft")[0]]})
 	var row := final_row(m)
-	check(row.get("kind", "") == "drop" and row.get("hand", "") == "BH" and row.get("cut", false) == true, "BH + soft + Q = cut drop on the backhand (%s/%s/%s)" % [row.get("kind", ""), row.get("hand", ""), row.get("cut", "")])
-	check(Outcome.hit_label({"kind": row.get("kind", ""), "wanted": row.get("wanted", ""), "hand": row.get("hand", ""), "cut": row.get("cut", false)}) == "Ve cắt", "...and the practice label says Ve cắt")
+	check(row.get("kind", "") == "drop" and row.get("hand", "") == "BH", "BH + soft + Q = drop on the backhand (%s/%s)" % [row.get("kind", ""), row.get("hand", "")])
+	check(Outcome.hit_label({"kind": row.get("kind", ""), "wanted": row.get("wanted", ""), "hand": row.get("hand", "")}) == "Ve bỏ nhỏ", "...and the practice label says Ve bỏ nhỏ")
 
 func test_q_pairs() -> void:
 	# same pose, same target, same flight; only Q differs
 	for pair in [["attack", "smash", "half", Vector3(0.18, 2.05, 4.0), Vector3(0, 0, 4.42)], ["soft", "drop", "drop", Vector3(0.18, 2.00, 4.0), Vector3(0, 0, 4.42)], ["soft", "net", "net", Vector3(0.18, 1.35, 0.85), Vector3(0, 0, 1.27)]]:
 		var out := []
+		var vels := []
 		for q in [false, true]:
 			var m := scene(pair[3], pair[4], Vector3(0, -3, 3), 22, false)
 			var list := []
 			if q:
 				list.append(ev_key(KEY_Q, true))
 			list.append_array(click(pair[0]))
-			run(m, {6: list})
+			var r := run(m, {6: list})
 			out.append(final_row(m))
+			vels.append(r.launch_vel)
 		check(out[0].get("kind", "") == pair[1] and out[1].get("kind", "") == pair[2], "Q pair %s: %s / %s" % [pair[0], out[0].get("kind", ""), out[1].get("kind", "")])
-		check(not out[0].cut and (out[1].cut == (pair[1] in ["drop", "net"])), "Q pair %s: cut flag follows Q only for drop/net" % pair[0])
-		check(out[0].landing != out[1].landing or pair[1] == pair[2] and out[1].cut, "Q pair %s: Q changes the flight" % pair[0])
+		if pair[0] == "attack":
+			check(vels[0].distance_to(vels[1]) > 0.5, "Q pair %s: Q changes the flight (%s vs %s)" % [pair[0], str(vels[0]), str(vels[1])])
+		else:
+			check(vels[0] == vels[1], "Q pair %s: Q does nothing to %s (%s vs %s)" % [pair[0], pair[1], str(vels[0]), str(vels[1])])
 		check(out[0].q == out[1].q, "Q pair %s: same pose, same quality (only Q differs)" % pair[0])
 
 func test_serves() -> void:
@@ -288,26 +294,24 @@ func test_awkward() -> void:
 	check(not dup, "no press id logs the same final state twice")
 
 func test_downgrade_is_reported_as_what_happened() -> void:
-	# E asks for a smash but the angle is not there: the stroke is a drive. Everything downstream must say drive.
+	# E asks for a smash where the angle cannot clear the net: it still flies as a smash and hits NET.
 	var m := scene(Vector3(0.18, 1.9, 3.0), Vector3(0, 0, 3.42), Vector3(0, -3, 3), 22, false)
 	var told := []
 	var kinds := []
 	m.press_outcome.connect(func(p, code, info): if code == "hit": told.append(info))
 	m.hit.connect(func(i, k, s, q, at): kinds.append(k))
-	run(m, {6: click("attack")}, 140, Vector3(-3.2, 0, 0))
+	run(m, {6: click("attack")}, 240, Vector3(-3.2, 0, 0))
 	var row := final_row(m)
-	check(row.get("wanted", "") == "smash" and row.get("kind", "") == "drive" and str(row.get("downgrade", "")) == "angle", "attack asked smash, flew drive (%s -> %s, %s)" % [row.get("wanted", ""), row.get("kind", ""), row.get("downgrade", "")])
-	check(kinds == ["drive"] and m.stats.smash[0] == 0, "hit signal says drive and the smash counter stays 0 (so no SMASH! pop-up)")
+	check(row.get("wanted", "") == "smash" and row.get("kind", "") == "smash" and row.get("clean", true) == false, "attack asked smash, flew smash with clean=false (%s -> %s, clean=%s)" % [row.get("wanted", ""), row.get("kind", ""), str(row.get("clean", ""))])
+	check(kinds == ["smash"] and m.stats.smash[0] == 1, "hit signal says smash and the smash counter increments")
 	var shown := Outcome.hit_label(told[0]) if told.size() > 0 else "-"
-	check(told.size() == 1 and shown == "Đập → Tạt", "practice label tells both (%s, n=%d)" % [shown, told.size()])
+	check(m.message == "NET" and told.size() == 1 and shown == "Đập", "result is NET and practice label says Đập (%s, %s)" % [m.message, shown])
 
 func test_labels() -> void:
 	var cases := [
 		[{"kind": "block", "wanted": "block", "fast": true}, "Chặn đập"],
 		[{"kind": "clear", "wanted": "clear", "hand": "BH"}, "Ve phông"],
-		[{"kind": "drop", "wanted": "drop", "hand": "BH", "cut": true}, "Ve cắt"],
-		[{"kind": "drop", "wanted": "drop", "cut": true}, "Cắt bỏ nhỏ"],
-		[{"kind": "net", "wanted": "net", "cut": true}, "Vê lưới"],
+		[{"kind": "drop", "wanted": "drop", "hand": "BH"}, "Ve bỏ nhỏ"],
 		[{"kind": "clear", "wanted": "clear", "hand": "ATH"}, "Choàng đầu"],
 		[{"kind": "kill", "wanted": "kill"}, "Vồ"],
 		[{"kind": "push", "wanted": "push"}, "Đẩy"],
@@ -374,7 +378,7 @@ func test_one_hit_per_flight_stress() -> void:
 
 func _initialize() -> void:
 	test_branches()
-	test_backhand_cut()
+	test_backhand_drop_ignores_q()
 	test_q_pairs()
 	test_serves()
 	test_awkward()

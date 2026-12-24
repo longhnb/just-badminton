@@ -19,7 +19,7 @@ TICK_MS = 1000.0 / 120.0      # the sim runs at 120 Hz
 STATUSES = ["hit", "miss", "rejected", "replaced", "cancelled", "toss"]
 # always listed, so that "never happened" shows as 0 and not as a missing line
 MISS_REASONS = ["trajectory_changed", "early_or_out_of_reach", "behind", "reach", "down", "flight_ended"]
-NEEDED = ["event", "actor", "status", "reason", "press_tick", "contact_tick", "incoming", "wanted", "kind", "downgrade"]
+NEEDED = ["event", "actor", "status", "reason", "press_tick", "contact_tick", "incoming", "wanted", "kind"]
 
 
 def default_log():
@@ -114,11 +114,20 @@ def report(rows):
     if swapped:
         print("  (%d cú đổi lệnh: cú thay thế giữ press_tick của lần bấm đầu, nên độ trễ tính từ lần bấm đầu)" % swapped)
 
-    down = [r for r in hits if r["downgrade"]]
-    print()
-    print("Downgrade: %d/%d cú trúng = %s" % (len(down), len(hits), share(len(down), len(hits))))
-    for (wanted, kind, why), n in collections.Counter((r["wanted"], r["kind"], r["downgrade"]) for r in down).most_common():
-        print("  %-24s lý do: %-14s %4d" % ("%s -> %s" % (wanted, kind), why, n))
+    has_downgrade = any("downgrade" in r for r in hits)
+    has_clean = any("clean" in r for r in hits)
+    if has_downgrade:
+        down = [r for r in hits if r.get("downgrade")]
+        print()
+        print("Downgrade (log cũ): %d/%d cú trúng = %s" % (len(down), len(hits), share(len(down), len(hits))))
+        for (wanted, kind, why), n in collections.Counter((r["wanted"], r["kind"], r["downgrade"]) for r in down).most_common():
+            print("  %-24s lý do: %-14s %4d" % ("%s -> %s" % (wanted, kind), why, n))
+    if has_clean:
+        low_net = [r for r in hits if r.get("clean") == "false"]
+        print()
+        print("Không đủ góc qua lưới (clean=false): %d/%d cú trúng = %s" % (len(low_net), len(hits), share(len(low_net), len(hits))))
+        for kind, n in collections.Counter(r["kind"] for r in low_net).most_common():
+            print("  %-24s %4d" % (kind, n))
 
 
 def main():

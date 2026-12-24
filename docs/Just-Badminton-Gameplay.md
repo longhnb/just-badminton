@@ -39,8 +39,7 @@ Dùng InputMap hiện tại. Các phím dưới là đề xuất nếu chưa có
 | Space | Tự bật nhảy | Không tự đánh. Muốn đập, chờ thân người lên cao rồi bấm trái. |
 | Shift + hướng | Bay người cứu cầu | Bay khoảng 2,5 m theo hướng bấm, giữ hướng sau khi xuất phát, rồi nằm sàn và đứng dậy. Bấm đánh riêng. Không hướng thì bay về trước. |
 | E hoặc nút hông | Tấn công không cần nhảy | Đủ cao đập đứng, ngang thân tạt, ở trước lưới đẩy. |
-| Q kèm E hoặc Q kèm trái khi nhảy | Đập giảm lực | Chỉ khi đủ góc đập. Q không tăng tầm với. |
-| Q kèm phải | Chém | Cắt bỏ nhỏ hay vê sát lưới. Trước smash ưu tiên chặn. |
+| Q kèm E hoặc Q kèm trái khi nhảy | Đập giảm lực | Chỉ khi đủ góc đập. Q không tăng tầm với, không đổi các cú khác. |
 
 **Thứ tự dạy**. Cho thử trái và phải khi đứng, sau đó chạy và ngắm. Chỉ dạy nhảy sau khi đã có pha qua lại. E, Shift và Q là lựa chọn nâng cao. Không bắt buộc bấm đồng thời ba nút để trả một quả bình thường.
 
@@ -58,8 +57,8 @@ Tất cả dùng mét. X phải, Y lên, Z về cuối sân của mình. Ngườ
 |---|---|---|---|
 | Bị đập nhanh | Nâng cao thoát ép | Block, chặn ngắn | Dưới 1,05 m chặn, cao hơn tạt phản công hoặc đẩy nếu ở gần lưới |
 | Sát lưới, cầu cao hơn 1,84 m, f > 0,04 m | Vồ xuống nếu đủ góc | Gài về trước | Đẩy qua người chắn trước |
-| Sát lưới, cầu thấp | Nâng | Gài hoặc vê | Dưới 1,05 m nâng, còn lại đẩy |
-| Cao, h ≥ 1,86 m, ở trước người | Phông, hoặc đập khi đang bật và độ cao cầu > 2,30 m | Bỏ nhỏ hoặc chém | Đập đứng hay nhảy đập. Trái tay thuần chuyển tạt |
+| Sát lưới, cầu thấp | Nâng | Gài | Dưới 1,05 m nâng, còn lại đẩy |
+| Cao, h ≥ 1,86 m, ở trước người | Phông, hoặc đập khi đang bật và độ cao cầu > 2,30 m | Bỏ nhỏ | Đập đứng hay nhảy đập. Trái tay thuần chuyển tạt |
 | Ngang thân | Nâng | Bỏ ngắn | Drive ngang, ưu tiên đường thẳng khi bị ép |
 | Thấp hơn 1,05 m | Lift | Cố trả ngắn | Lift |
 
@@ -69,7 +68,7 @@ Bảng mô tả ý đồ. Mã xét thêm điều kiện hình học. Cầu đế
 
 - Chuẩn hóa phía thuận bằng (X cầu − X chân) nhân +1 cho tay phải hoặc −1 cho tay trái. Từ −0,16 m trở lên dùng thuận tay. Lệch hơn dùng trái tay.
 - Nếu cầu lệch về phía trái tay trong đoạn từ −0,63 đến dưới −0,16 m, đủ cao, phía trước ít nhất 2 cm, chuẩn bị ≥ 9 tick và thăng bằng ≥ 0,79 thì choàng đầu. Chạy trễ hoặc đang phanh thì ve. Mốc thời gian tính từ lệnh đánh trong bản thử. Khi có animation chuẩn bị tự động, nên đo từ lúc thân bắt đầu xoay và kiểm tra lại với người chơi.
-- Ve phông giảm độ sâu 0,36 m, ve cắt dùng Q + phải trong cùng tư thế trái tay. Không đổi tay cầm vợt giữa hoạt ảnh. Với bóng sát ngực cần kiểm thử riêng ve thủ thân và tránh xuyên vai.
+- Ve phông giảm độ sâu 0,36 m. Không đổi tay cầm vợt giữa hoạt ảnh. Với bóng sát ngực cần kiểm thử riêng ve thủ thân và tránh xuyên vai.
 - Chất lượng q đến từ thăng bằng, độ duỗi, vị trí trước thân, thời gian chuẩn bị. Khi vươn hết tầm, phông ngắn hơn và đập có thể hạ xuống nửa lực. Ngắm sát biên khi quá mất trụ có thể ra ngoài. Không gieo xúc xắc để quyết định trúng hay hụt.
 
 ## 4. Di chuyển, tiếp xúc và hoạt ảnh
@@ -122,7 +121,7 @@ Mỗi 1/120 giây cập nhật v mới bằng v cũ nhân (1 − 0,16 × độ l
 - Dùng ray từ con trỏ xuống mặt sân đối phương khi chuột thực sự di chuyển. Giữ hướng ngắm khi chỉ camera đổi. Trục X chọn bề ngang, trục dọc chọn độ sâu tương đối trong nhóm cú đánh. Hàm aim_from_ray dùng tọa độ sân đã xoay về phía người chơi. Nếu giao diện đã có dấu đích, đưa tọa độ đích đã giải về đúng dấu đó, không thêm dấu mới. Không lừa người chơi bằng một dấu chính xác khi độ sâu thực tế bị giới hạn.
 - Với điểm chạm P và đích T, chiếu bài toán xuống mặt phẳng thẳng đứng đi qua hai điểm. Từ khoảng cách ngang d và quãng tới lưới n, thử độ dốc xuất phát đủ vượt băng. Chia đôi 17 lần tìm tốc độ ngang sao cho độ cao tại d bằng 0. Kiểm tra lại ở n và giới hạn tốc độ. Tối đa 24 độ dốc. Hồ sơ đập buộc độ dốc ban đầu âm. Giá trị rise trong mã là tham số đường tiếp tuyến, không phải độ cao đỉnh.
 - Chỉ giải lúc chạm. Sau khi rời dây không sửa vận tốc để bẻ cầu về đích. Không chạy bộ giải cho mọi điểm dự báo mỗi frame. Sàn và lưới dùng thời điểm cắt đoạn có thứ tự. Bản mẫu dùng lưới phẳng cao 1,55 m, bù nút bần 1,3 cm ở băng lưới và tính chạm lưới là kết thúc. Chưa giải chạm mép rồi lăn qua, lưới võng hay độ dày vạch.
-- Chém thay đổi góc mặt vợt, giảm độ sâu còn 86%, giới hạn vận tốc còn 85% và thay độ dốc thử. Để hiển thị, hướng nút bần theo vận tốc rồi thêm quay quanh trục bằng orient. Truyền spin có dấu theo chiều cắt và asset. Mã không giả lập đầy đủ luồng khí, mô-men hay độ xoáy của cầu lông vũ. Không thêm đường cong ngang như bóng đá. [Tham khảo nghiên cứu về quay của cầu](https://doi.org/10.5802/crphys.174).
+- Để hiển thị, hướng nút bần theo vận tốc rồi thêm quay quanh trục bằng orient. Mã không giả lập đầy đủ luồng khí, mô-men hay độ xoáy của cầu lông vũ. Không thêm đường cong ngang như bóng đá. [Tham khảo nghiên cứu về quay của cầu](https://doi.org/10.5802/crphys.174).
 
 ### Số đo từ tests/probe.gd
 

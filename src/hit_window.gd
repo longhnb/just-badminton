@@ -19,7 +19,7 @@ var plan := {}
 var claimed := false
 var incoming_attack := false
 var last_error := ""
-var locked_aim := Vector2.ZERO
+var locked_aim := Vector3.ZERO
 var locked_at := -1
 
 ## Call once for each NEW incoming flight, never per input.
@@ -119,7 +119,7 @@ func done(reason: String) -> Dictionary:
 	return {"state": "miss", "reason": reason}
 
 ## Tick AFTER locomotion and BEFORE advancing the shuttle. A plan is animation data only.
-func tick(t: int, id: int, m: M, stick: Vector2, p: Vector3, v: Vector3, aim: Vector2, service_side := 0) -> Dictionary:
+func tick(t: int, id: int, m: M, stick: Vector2, p: Vector3, v: Vector3, aim: Vector3, service_side := 0) -> Dictionary:
 	if id != guard or command == "":
 		return {"state": "idle"}
 	if plan.is_empty():
@@ -149,7 +149,7 @@ func tick(t: int, id: int, m: M, stick: Vector2, p: Vector3, v: Vector3, aim: Ve
 		return done(shot.reason)
 	shot["reach_error"] = plan.pose.point.distance_to(p)
 	shot["aim_x"] = locked_aim.x
-	shot["aim_y"] = locked_aim.y
+	shot["aim_y"] = -locked_aim.z
 	shot["state"] = "hit"
 	shot["id"] = id
 	shot["delay"] = t - pressed

@@ -30,7 +30,7 @@ func pickup(save: bool, step: float) -> Dictionary:
 	var v := Vector3(0, -4, 1.1)
 	for i in 25:
 		m.tick(Vector2.UP, false, save and i == 0)
-		var e := w.tick(i, 1, m, Vector2.UP, p, v, Vector2.ZERO)
+		var e := w.tick(i, 1, m, Vector2.UP, p, v, Vector3(0.0, 0.0, -3.5 * K))
 		if e.state == "hit":
 			return {"tick": i, "feet": m.feet, "impact": p, "kind": e.kind}
 		v = Solver.advance(v)
@@ -54,7 +54,7 @@ func defend(at: int, lateral: float, cmd: String) -> Dictionary:
 		m.tick(Vector2.ZERO)
 		if i == at:
 			w.press(i, 11, cmd)
-		var e := w.tick(i, 11, m, Vector2.ZERO, p, v, Vector2.ZERO)
+		var e := w.tick(i, 11, m, Vector2.ZERO, p, v, Vector3(0.0, 0.0, -3.5 * K))
 		if e.state == "hit":
 			e["tick"] = i
 			return e
@@ -89,7 +89,7 @@ func run_checks() -> void:
 	check(ticks.size() > 0 and ticks[0] <= 2, "attack defence window covers the first ticks (starts %s)" % span)
 	check(defend(25, 2.55 * K, "soft").is_empty(), "2.55 m wide is out of reach (no teleport)")
 	check(defend(25, 0.25, "safe").get("kind", "") == "lift", "safe intent defends with a lift")
-	print("--- 3. grid: every intent from every pose lands legally")
+	print("--- 3. grid: every intent from every pose lands on cursor or hits net")
 	var tested := 0
 	var kinds2 := {}
 	var worst := 0.0
@@ -104,27 +104,32 @@ func run_checks() -> void:
 						var s := Stroke.pose(m, p, 1, true)
 						if s.error != "":
 							continue
-						var out := Stroke.launch(s, cmd, false, Vector2(ax, 0.0), false)
+						var aim := Vector3(ax * (Court.HALF_W - 0.1), 0.0, -3.5 * K)
+						var out := Stroke.launch(s, cmd, false, aim, false)
 						tested += 1
 						if not out.ok:
 							check(false, "grid fault %s %s %s" % [cmd, p, out.get("reason", "")])
 							continue
 						kinds2[out.kind] = kinds2.get(out.kind, 0) + 1
-						var land := _land(p, out.v)
-						worst = maxf(worst, Vector2(land.x - out.target.x, land.z - out.target.z).length())
-						check(land.z < 0 and out.net_y >= Court.NET_H, "grid lands over the net")
+						var e := _land(p, out.v)
+						if e.type == "floor":
+							var err := Vector2(e.point.x - out.target.x, e.point.z - out.target.z).length()
+							worst = maxf(worst, err)
+							check(e.point.z < 0.0 and err < 0.02, "grid lands on cursor (err %.4f m)" % err)
+						else:
+							check(e.type == "net", "grid lands on cursor or hits net (%s)" % e.type)
 	print("tested=%d worst landing error=%.4f m kinds=%s" % [tested, worst, kinds2])
 	check(tested > 300 and worst < 0.02, "grid accuracy (%.4f)" % worst)
 
-func _land(p: Vector3, v: Vector3) -> Vector3:
+func _land(p: Vector3, v: Vector3) -> Dictionary:
 	for n in 700:
 		v = Solver.advance(v)
 		var nx := p + v * Solver.H
 		var e := Solver.segment(p, nx)
 		if not e.is_empty():
-			return e.point
+			return e
 		p = nx
-	return p
+	return {"type": "none", "point": p}
 
 func _initialize() -> void:
 	run_checks()

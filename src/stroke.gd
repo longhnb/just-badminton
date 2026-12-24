@@ -63,13 +63,10 @@ static func choose(cmd: String, modifier: bool, s: Dictionary, fast: bool, serve
 		return "half" if modifier or s.q < 0.72 else ("jump_smash" if s.air else "smash")
 	return "drive"
 
-## Natural landing depth beyond the net for each stroke (regulation metres * K).
+## Natural landing depth beyond the net for serves (regulation metres * K).
 const DEPTH := {
-	"high_serve": 6.02, "short_serve": 2.24, "flick": 5.65, "clear": 6.15, "lift": 5.88,
-	"drop": 1.52, "net": 0.81, "block": 1.60, "push": 3.55, "drive": 5.55, "kill": 2.20,
-	"smash": 4.85, "jump_smash": 4.50, "half": 4.19,
+	"high_serve": 6.02, "short_serve": 2.24, "flick": 5.65,
 }
-const ATTACK := ["smash", "jump_smash", "half", "kill"]
 
 ## Where a serve lands, hitter-local. The stroke AND the reticle use this, so they cannot disagree.
 ## `service_side` +1 / -1 is the court the server stands in; the serve must cross into the diagonal one.
@@ -80,61 +77,15 @@ static func serve_target(kind: String, aim: Vector2, service_side: int) -> Vecto
 	depth = clampf(depth, Court.SHORT + 0.06, Court.HALF_L - 0.14)
 	return Vector3(x, 0, -clampf(depth, 0.45, Court.HALF_L - 0.13))
 
-## Q cuts only the soft strokes.
-static func cuts(kind: String, mod: bool) -> bool:
-	return mod and kind in ["drop", "net"]
-
-## Where a stroke aims, hitter-local. The stroke AND the reticle use this, so they cannot disagree.
-## `q` is the contact quality, `service_side` != 0 makes it a serve (see serve_target).
-static func resolve_target(kind: String, aim: Vector2, q: float, hand: String, cut: bool, service_side := 0) -> Vector3:
-	var width := Court.HALF_W
-	var x := clampf(aim.x, -1, 1) * (width - 0.10) * (0.68 + 0.32 * q)
-	var depth := float(DEPTH[kind]) * K + clampf(aim.y, -1, 1) * (0.24 if kind in ["short_serve", "net"] else 0.78) * K
-	if service_side != 0:
-		var at := serve_target(kind, aim, service_side)
-		x = at.x
-		depth = -at.z
-	elif kind in ["clear", "lift"]:      # a weak contact falls short, more so on the backhand
-		depth -= (1.0 - q) * 1.65 * K
-		if hand == "BH":
-			depth -= 0.36 * K
-	if cut:
-		depth *= 0.86
-	depth = clampf(depth, 0.45, Court.HALF_L - 0.13)
-	if service_side == 0 and absf(aim.x) > 0.82:      # a poor contact drifts off a risky line
-		x += signf(aim.x) * drift(absf(aim.x), q)
-		x = clampf(x, -(width - 0.05), width - 0.05)
-	return Vector3(x, 0, -depth)
-
-## How far (m) a contact of quality `q` carries past a line that is aimed at with `aim` in [0, 1].
-static func drift(aim: float, q: float) -> float:
-	return maxf(0.0, 0.83 - q) * 1.45 * smoothstep(0.82, 1.0, aim)
-
-static func launch(s: Dictionary, cmd: String, mod: bool, aim: Vector2, fast: bool, service_side := 0) -> Dictionary:
+static func launch(s: Dictionary, cmd: String, mod: bool, aim: Vector3, fast: bool, service_side := 0) -> Dictionary:
 	var serving := service_side != 0
 	var p: Vector3 = s.point
-	var requested := choose(cmd, mod, s, fast, serving)
-	var options := [requested]
-	if requested in ATTACK:
-		options.append("drive")
-	if requested in ["drive", "push", "net", "block", "drop", "smash", "jump_smash", "half", "kill"]:
-		options.append("lift")
-	var last := "infeasible"
-	for kind in options:
-		var cut := cuts(kind, mod)
-		var target := resolve_target(kind, aim, s.q, s.hand, cut, service_side)
-		var result := Solver.solve(p, target, kind, cut)
-		if kind == "lift" and not result.ok:
-			var full := target
-			for ratio in [0.73, 0.48, 0.30]:
-				target = Vector3(lerpf(p.x, full.x, ratio), 0, full.z * ratio)
-				result = Solver.solve(p, target, kind, cut)
-				if result.ok:
-					result["short_lift"] = true
-					break
-		if result.ok:
-			result.merge({"kind": kind, "wanted": requested, "cut": cut, "pose": s, "target": target,
-				"downgrade": last if kind != requested else ""})
-			return result
-		last = result.reason
-	return {"ok": false, "reason": last, "wanted": requested}
+	var kind := choose(cmd, mod, s, fast, serving)
+	var target := aim
+	if serving:
+		target = serve_target(kind, R.aim_vec(aim), service_side)
+	var result := Solver.solve(p, target, kind)
+	if not result.ok:
+		return {"ok": false, "reason": result.reason, "wanted": kind}
+	result.merge({"kind": kind, "wanted": kind, "pose": s, "target": target, "aim": aim}, true)
+	return result

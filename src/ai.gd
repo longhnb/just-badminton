@@ -24,10 +24,14 @@ const LEFT_OPEN := 4.5         # metres from every one of those spots at which y
 ##           and does not keep hitting a corner you are covering
 ## "novice" is a calibration opponent (not selectable): a casual human.
 const LEVELS := {
-	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4, "tactics": false},
-	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75, "tactics": true},
-	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0, "tactics": true},
-	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5, "tactics": false},
+	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "hand": 1.25, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4, "tactics": false},
+	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "hand": 0.95, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75, "tactics": true},
+	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "hand": 0.6, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0, "tactics": true},
+	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "hand": 1.05, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5, "tactics": false},
+}
+const AIM_DEPTH := {
+	"clear": 6.15, "lift": 5.88, "drop": 1.52, "net": 0.81, "block": 2.10,
+	"push": 3.55, "drive": 5.55, "kill": 2.20, "smash": 4.85, "slice": 4.19,
 }
 
 var i := 1
@@ -134,10 +138,11 @@ func _roll_jump(m: Match) -> bool:
 func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 	var side := a.side
 	var err: float = cfg.err
+	var hand: float = cfg.hand
 	var ox := o.pos.x
-	var reach_x := Court.HALF_W - 0.35
+	var wide := Court.HALF_W + Rig.AIM_OUT
 	var tx := -signf(ox) * 0.75 * Court.HALF_W if absf(ox) > 0.3 else (0.75 if rng.randf() < 0.5 else -0.75) * Court.HALF_W
-	tx = clampf(tx + rng.randf_range(-err, err) * 0.7, -reach_x, reach_x)
+	tx = clampf(tx + rng.randf_range(-hand, hand), -wide, wide)
 	var depth := absf(o.pos.z) / Court.HALF_L          # 1 = opponent on the baseline
 	var opp_deep := depth > 0.45
 	var opp_net := depth < 0.4
@@ -207,14 +212,16 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 			kind = "drop"
 			t = rng.randf_range(0.0, 0.35)
 			var cross := -signf(plan_p.x) if absf(plan_p.x) > 0.3 else away
-			tx = clampf(cross * 0.75 * Court.HALF_W + rng.randf_range(-err, err) * 0.7, -reach_x, reach_x)
+			tx = clampf(cross * 0.75 * Court.HALF_W + rng.randf_range(-hand, hand), -wide, wide)
 		elif depth < PLAYS_UP and rng.randf() < minf(1.0, atk * 1.5):
 			kind = "push" if dn < Shots.NET_ZONE and h < Shots.HIGH else "clear"
 			t = rng.randf_range(0.8, 1.0)
-			tx = clampf(away * 0.75 * Court.HALF_W + rng.randf_range(-err, err) * 0.7, -reach_x, reach_x)
+			tx = clampf(away * 0.75 * Court.HALF_W + rng.randf_range(-hand, hand), -wide, wide)
 	t = clampf(t + rng.randf_range(-err, err) * 0.18, 0.0, 1.0)
 	plan_kind = kind
-	aim_goal = Vector3(tx, 0.0, -side * lerpf(0.6, Court.HALF_L - 0.4, t))
+	var ay := (lerpf(0.6, Court.HALF_L - 0.4, t) - 3.35 * Court.K) / (3.35 * Court.K)
+	var z := minf((float(AIM_DEPTH[kind]) + ay * (0.24 if kind == "net" else 0.78)) * Court.K, Court.HALF_L - 0.45) + rng.randf_range(-hand, hand) * 0.5
+	aim_goal = Vector3(tx, 0.0, -side * maxf(z, 0.3))
 	if cfg.tactics and _corner_is_worn_out(signf(aim_goal.x), o.pos):
 		aim_goal.x = -aim_goal.x
 

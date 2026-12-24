@@ -15,7 +15,7 @@ const MISS := {
 	"pause": "", "focus_lost": "",
 }
 
-## info: {kind, wanted, cut, hand, fast, air}. "Đập → Tạt" when the wanted stroke was changed.
+## info: {kind, wanted, hand, fast, air}. "Đập → Tạt" when the wanted stroke was changed.
 static func hit_label(info: Dictionary) -> String:
 	var kind: String = info.get("kind", "")
 	var wanted: String = info.get("wanted", kind)
@@ -24,8 +24,6 @@ static func hit_label(info: Dictionary) -> String:
 	if hand == "BH":
 		if kind == "clear":
 			base = "Ve phông"
-		elif info.get("cut", false):
-			base = "Ve cắt" if kind == "drop" else "Ve " + base.to_lower()
 		else:
 			base = "Ve " + base.to_lower()
 	elif hand == "ATH":
@@ -37,11 +35,6 @@ static func hit_label(info: Dictionary) -> String:
 static func _name(kind: String, info: Dictionary) -> String:
 	if kind == "block" and info.get("fast", false):
 		return "Chặn đập"
-	if info.get("cut", false):
-		if kind == "drop":
-			return "Cắt bỏ nhỏ"
-		if kind == "net":
-			return "Vê lưới"
 	return KIND.get(kind, kind)
 
 static func miss_label(reason: String) -> String:

@@ -268,10 +268,8 @@ func _landing() -> void:
 func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
 	var a: Athlete = ath[i]
 	var serving := i == server and (phase == Phase.TOSS or phase == Phase.SERVE)
-	var aimv := Rig.aim_vec(cursor, a.side)
+	var aimp := Rig.aim_point(cursor, a.side)
 	var kind := "clear"
-	var q := 1.0
-	var hand := "FH"
 	var label := ""
 	var service_side := 0
 	var local := Rig.to_local(shuttle, a.side)
@@ -281,11 +279,9 @@ func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
 	elif phase == Phase.RALLY and last_hitter != i and local.z > 0.04:
 		var s := Stroke.pose(a.steps, local, 1, true)
 		if s.error == "":
-			q = s.q
-			hand = s.hand
 			kind = Stroke.choose("safe", mod_held, s, wins[i].is_fast(Rig.to_local(vel, a.side)), false)
 			label = Shots.label_of(Rig.game_kind(kind), {"FH": "fore", "BH": "back", "ATH": "head"}[s.hand], s.air)
-	var tgt := Stroke.resolve_target(kind, aimv, q, hand, Stroke.cuts(kind, mod_held), service_side)
+	var tgt := aimp if service_side == 0 else Stroke.serve_target(kind, Rig.aim_vec(aimp), service_side)
 	return {"kind": kind, "tgt": Rig.to_local(tgt, a.side), "label": label}
 
 # --- telemetry helpers ---------------------------------------------------------------------------
@@ -395,7 +391,7 @@ func _serve_contact(cmds: Array) -> void:
 		return
 	var p := Rig.to_local(shuttle, a.side)
 	var pose := {"point": p, "q": 1.0, "hand": "FH", "high": false, "air": false, "front": 0.42, "height": p.y, "low": false, "radius": 0.0}
-	var shot := Stroke.launch(pose, serve_cmd, serve_mod, Rig.aim_vec(a.aim, a.side), false, int(signf(a.pos.x * a.side)))
+	var shot := Stroke.launch(pose, serve_cmd, serve_mod, Rig.aim_point(a.aim, a.side), false, int(signf(a.pos.x * a.side)))
 	if not shot.ok:
 		var why := "serve_" + str(shot.get("reason", ""))
 		_finish_press(server, "miss", why, {"contact_tick": sim_tick, "wanted": shot.get("wanted", "")})
@@ -434,7 +430,7 @@ func _rally_contacts(cmds: Array) -> void:
 				a.swing_charge = 0.0
 				press_rec[i] = _press_record(i, c, w.pressed)
 		var stick := Vector2(c.move.x * side, c.move.y * side).limit_length(1.0)
-		var e: Dictionary = w.tick(sim_tick, flight_id, a.steps, stick, Rig.to_local(shuttle, side), Rig.to_local(vel, side), Rig.aim_vec(c.aim, side))
+		var e: Dictionary = w.tick(sim_tick, flight_id, a.steps, stick, Rig.to_local(shuttle, side), Rig.to_local(vel, side), Rig.aim_point(c.aim, side))
 		if e.state == "locked":
 			_start_swing(a, int(e.plan.at) - sim_tick)
 		elif e.state == "hit":
@@ -468,10 +464,10 @@ func _commit_shot(i: int, e: Dictionary, serving: bool) -> void:
 	var kind := Rig.game_kind(e.kind)
 	var tgt: Vector3 = e.target
 	var fast: bool = e.get("fast", false)
-	var info := {"kind": e.kind, "wanted": e.wanted, "cut": e.get("cut", false), "hand": pose.hand, "fast": fast, "air": pose.air}
-	_finish_press(i, "hit", ("downgrade:" + e.downgrade) if e.get("downgrade", "") != "" else "", {
-		"lock_tick": e.locked_at, "contact_tick": e.at, "wanted": e.wanted, "kind": e.kind, "downgrade": e.get("downgrade", ""),
-		"hand": pose.hand, "cut": e.get("cut", false), "q": pose.q, "reach_radius": pose.radius, "reach_error": e.get("reach_error", 0.0),
+	var info := {"kind": e.kind, "wanted": e.wanted, "hand": pose.hand, "fast": fast, "air": pose.air}
+	_finish_press(i, "hit", "", {
+		"lock_tick": e.locked_at, "contact_tick": e.at, "wanted": e.wanted, "kind": e.kind, "clean": e.get("clean", true),
+		"hand": pose.hand, "q": pose.q, "reach_radius": pose.radius, "reach_error": e.get("reach_error", 0.0),
 		"aim": "%.2f/%.2f" % [e.get("aim_x", 0.0), e.get("aim_y", 0.0)], "landing": "%.2f/%.2f" % [tgt.x * side, tgt.z * side]})
 	_end_flight("hit_by_%d" % i, -1)      # closes the flight BEFORE last_hitter changes: the hitter was its receiver
 	_new_flight(e.kind)

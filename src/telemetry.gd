@@ -6,7 +6,7 @@ extends RefCounted
 ## happens when the cork is within reach of the shoulder, so `reach_radius` (shoulder -> cork) is the distance.
 const COLUMNS := ["event", "match_id", "flight_id", "press_id", "actor", "player", "tick",
 	"binding", "cmd", "modifier", "status", "reason",
-	"press_tick", "lock_tick", "contact_tick", "incoming", "wanted", "kind", "downgrade", "hand", "cut", "q",
+	"press_tick", "lock_tick", "contact_tick", "incoming", "wanted", "kind", "clean", "hand", "q",
 	"press_foot_x", "press_foot_y", "press_foot_z", "press_cork_x", "press_cork_y", "press_cork_z",
 	"foot_x", "foot_y", "foot_z", "cork_x", "cork_y", "cork_z", "reach_radius", "reach_error",
 	"aim", "landing", "landed", "result", "frame_ms", "rtt_ms", "session"]
@@ -46,6 +46,13 @@ static func rotate(path: String) -> void:
 	DirAccess.remove_absolute(path + ".old")
 	DirAccess.rename_absolute(path, path + ".old")
 
+## First unused archive name for a log whose columns differ. Never the bare .old: rotate() overwrites that one.
+static func _archive_path(path: String) -> String:
+	var n := 1
+	while FileAccess.file_exists("%s.old.%d" % [path, n]):
+		n += 1
+	return "%s.old.%d" % [path, n]
+
 ## Adds rows to the CSV. A file written with other columns (an older build) is set aside, not mixed.
 ## Returns false when nothing could be written.
 static func append(path: String, rows: Array) -> bool:
@@ -59,8 +66,7 @@ static func append(path: String, rows: Array) -> bool:
 		return true
 	if old != null and old.get_length() > 0:       # an empty file is simply overwritten
 		old.close()
-		DirAccess.remove_absolute(path + ".old")
-		DirAccess.rename_absolute(path, path + ".old")
+		DirAccess.rename_absolute(path, _archive_path(path))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false

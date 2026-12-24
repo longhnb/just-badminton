@@ -17,7 +17,7 @@ func _init() -> void:
 		return
 	var head := f.get_csv_line()
 	var out := FileAccess.open(OUT, FileAccess.WRITE)
-	out.store_csv_line(PackedStringArray(Array(head).filter(func(c): return c != "template_pass") + ["actual_kind", "actual_wanted", "actual_pose", "actual_cut", "actual_downgrade", "pose_error", "actual_pass", "difference", "reachable_at_y", "kind_at_that_y"]))
+	out.store_csv_line(PackedStringArray(Array(head).filter(func(c): return c != "template_pass") + ["actual_kind", "actual_wanted", "actual_pose", "actual_clean", "pose_error", "actual_pass", "difference", "reachable_at_y", "kind_at_that_y"]))
 	while not f.eof_reached():
 		var c := f.get_csv_line()
 		if c.size() < head.size():
@@ -29,9 +29,8 @@ func _init() -> void:
 		m.feet = Vector3(0.0, float(r.feet_y), float(r.feet_z))
 		var point := Vector3(float(r.cork_x), float(r.cork_y), float(r.cork_z))
 		var pose := Stroke.pose(m, point, 1, r.prepared == "true")
-		var shot := Stroke.launch(pose, r.command, r.modifier == "true", Vector2.ZERO, r.incoming_fast == "true", int(r.serve_side))
+		var shot := Stroke.launch(pose, r.command, r.modifier == "true", Vector3(0.0, 0.0, -4.8), r.incoming_fast == "true", int(r.serve_side))
 		var kind: String = shot.get("kind", "")
-		var cut: bool = shot.get("cut", false)
 		var why := PackedStringArray()
 		if pose.error != "":
 			why.append("pose error: " + pose.error)
@@ -43,10 +42,6 @@ func _init() -> void:
 			why.append("wanted %s" % shot.get("wanted", ""))
 		if pose.hand != r.expected_pose:
 			why.append("pose %s != %s" % [pose.hand, r.expected_pose])
-		if cut != (r.expected_cut == "true"):
-			why.append("cut %s != %s" % [cut, r.expected_cut])
-		if shot.get("downgrade", "") != "":
-			why.append("downgrade after %s" % shot.downgrade)
 		# when the review's point is out of reach: highest cork height (0.01 steps down) this body can reach, and what it plays there
 		var low_y := ""
 		var low_kind := ""
@@ -56,7 +51,7 @@ func _init() -> void:
 				y -= 0.01
 				var p2 := Stroke.pose(m, Vector3(point.x, y, point.z), 1, r.prepared == "true")
 				if p2.error == "":
-					var s2 := Stroke.launch(p2, r.command, r.modifier == "true", Vector2.ZERO, r.incoming_fast == "true", int(r.serve_side))
+					var s2 := Stroke.launch(p2, r.command, r.modifier == "true", Vector3(0.0, 0.0, -4.8), r.incoming_fast == "true", int(r.serve_side))
 					low_y = "%.2f" % y
 					low_kind = str(s2.get("kind", "")) + ("/" + p2.hand)
 					break
@@ -67,7 +62,7 @@ func _init() -> void:
 		for h in head:
 			if h != "template_pass":
 				cells.append(r[h])
-		cells.append_array([kind, str(shot.get("wanted", "")), pose.hand, str(cut), str(shot.get("downgrade", "")), pose.error, str(ok), "; ".join(why), low_y, low_kind])
+		cells.append_array([kind, str(shot.get("wanted", "")), pose.hand, str(shot.get("clean", true)), pose.error, str(ok), "; ".join(why), low_y, low_kind])
 		out.store_csv_line(cells)
 		if not ok:
 			print("case %s %s/%s: %s" % [r.id, r.command, r.expected_kind, "; ".join(why)])

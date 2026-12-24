@@ -50,6 +50,7 @@ func _run() -> void:
 	receiver_has_no_serve_ring()
 	pause_drops_a_waiting_dive()
 	empty_log_keeps_the_old_one()
+	column_change_keeps_earlier_logs()
 	evidence_log_is_never_rotated()
 	await halo_tells_the_truth()
 	reticle_is_the_stroke_that_will_be_played()
@@ -58,6 +59,7 @@ func _run() -> void:
 	sim_keeps_the_previous_tick()
 	ghost_copy_takes_every_field()
 	solver_shortcuts_change_no_answer()
+	net_lift_is_quick_and_lands_deep()
 	await camera_keeps_the_player_in_frame()
 	await camera_dollies_out_instead_of_tilting()
 	await landing_ring_closes_with_the_height()
@@ -72,6 +74,10 @@ func _run() -> void:
 	old_settings_with_extra_keys_still_loads()
 	net_cord_rolls_over_and_continues()
 	cpu_plays_a_net_cord()
+	free_aim_lands_on_cursor()
+	aiming_outside_lines_goes_out()
+	impossible_smash_flies_as_smash_into_net()
+	half_differs_from_smash_and_nothing_flies_back()
 	await game_scene()
 	print("regressions checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)
@@ -212,6 +218,30 @@ func empty_log_keeps_the_old_one() -> void:
 	check(FileAccess.get_file_as_string(path + ".old") == "earlier matches", "an empty log does not overwrite .old")
 	check(FileAccess.get_file_as_string(path).begins_with("event,"), "an empty log gets its header and rows")
 
+func column_change_keeps_earlier_logs() -> void:
+	var base := "col-change-test.csv"
+	var path := "user://" + base
+	var dir := DirAccess.open("user://")
+	for f in dir.get_files():
+		if f.begins_with(base):
+			dir.remove(f)
+	FileAccess.open(path, FileAccess.WRITE).store_string("col_a,col_b\n1,2\n")
+	Telemetry.append(path, [{"event": "press"}])
+	FileAccess.open(path, FileAccess.WRITE).store_string("col_c,col_d\n3,4\n")
+	Telemetry.append(path, [{"event": "press"}])
+	FileAccess.open(path, FileAccess.WRITE).store_string("event," + "x".repeat(Telemetry.MAX_LOG_BYTES))
+	Telemetry.append(path, [{"event": "press"}])
+	var archived := []
+	for f in dir.get_files():
+		if f.begins_with(base + ".old"):
+			archived.append(FileAccess.get_file_as_string("user://" + f))
+	check(archived.has("col_a,col_b\n1,2\n"), "first column-changed log is still intact after a second column change and a full log (%d archived)" % archived.size())
+	check(archived.has("col_c,col_d\n3,4\n"), "second column-changed log is also archived")
+	check(FileAccess.get_file_as_string(path).begins_with("event,"), "active log has the current header")
+	for f in dir.get_files():
+		if f.begins_with(base):
+			dir.remove(f)
+
 ## A path named on purpose (diagnostic session, test harness) is evidence: it is read back by position.
 func evidence_log_is_never_rotated() -> void:
 	var path := "user://evidence-test.jsonl"
@@ -327,8 +357,8 @@ func reticle_is_the_stroke_that_will_be_played() -> void:
 							var pose := Stroke.pose(a.steps, local, 1, true)
 							if pose.error != "":
 								continue
-							var shot := Stroke.launch(pose, "safe", false, Rig.aim_vec(cursor, a.side), attack)
-							if not shot.ok or shot.downgrade != "" or shot.has("short_lift"):
+							var shot := Stroke.launch(pose, "safe", false, Rig.aim_point(cursor, a.side), attack)
+							if not shot.ok:
 								continue
 							var ring := Rig.to_local(m.plan_shot(i, cursor).tgt, a.side)
 							var gap: float = ring.distance_to(shot.target)
@@ -340,7 +370,7 @@ func reticle_is_the_stroke_that_will_be_played() -> void:
 	check(compared > 500 and kinds.size() >= 4, "setup: %d strokes compared, kinds %s" % [compared, str(kinds.keys())])
 	check(wrong == 0, "ring = launch target: %d of %d are off, worst %.2f m" % [wrong, compared, worst])
 
-## Q turns an airborne overhead into the half smash: the ring and its name go with it.
+## Q turns an airborne overhead into the half smash: the ring keeps the cursor target and renames it.
 func reticle_shows_the_q_stroke() -> void:
 	var m := receiving()
 	var a: Athlete = m.ath[0]
@@ -350,7 +380,7 @@ func reticle_shows_the_q_stroke() -> void:
 	var plain := m.plan_shot(0, cursor)
 	var held := m.plan_shot(0, cursor, true)
 	check(plain.kind == "jump_smash" and held.kind == "half", "Q held: ring is for the half smash (%s -> %s)" % [plain.kind, held.kind])
-	check(held.tgt != plain.tgt and held.label != plain.label, "Q held moves the ring and renames it (%s / %s)" % [plain.label, held.label])
+	check(held.tgt.is_equal_approx(plain.tgt) and held.label != plain.label, "Q held keeps the cursor target and renames the ring (%s / %s)" % [plain.label, held.label])
 
 ## The arc under the human follows the real footing: full and green, shorter and yellow after a
 ## hard stop or getting up, red in a dive and while lying, filling as the player rises.
@@ -442,19 +472,20 @@ func ghost_copy_takes_every_field() -> void:
 
 ## The plain search: every launch angle bisected to the end, then judged at the tape. The solver may
 ## skip work, never change the answer.
-func plain_solve(p: Vector3, target: Vector3, kind: String, cut: bool) -> Dictionary:
+func plain_solve(p: Vector3, target: Vector3, kind: String) -> Dictionary:
 	var ray := Vector3(target.x - p.x, 0, target.z - p.z)
 	var d := ray.length()
+	var dir := ray / d
 	var n := d * p.z / (p.z - target.z)
 	var spec: Array = Solver.PROFILE[kind]
 	var attack := kind in ["smash", "jump_smash", "half", "kill"]
 	var margin := Solver.TAPE + Solver.CORK + float(spec[1])
-	var rise := float(spec[0]) + (0.34 if cut else 0.0)
+	var rise := float(spec[0])
 	var slope := maxf((rise - p.y) / d, (margin - p.y) / n)
-	var cap := float(spec[2]) * (0.85 if cut else 1.0)
-	for attempt in 24:
-		if attack and slope >= 0:
-			return {"ok": false, "reason": "angle"}
+	var cap := float(spec[2])
+	var top := 0.0 if attack else maxf(slope, (rise - p.y) / d) + (Solver.LOFT_HIGH if kind in Solver.HIGH_KINDS else Solver.LOFT) / d
+	slope = top if kind == "half" else minf(slope, top)
+	while slope <= top:
 		var high := cap / sqrt(1.0 + slope * slope)
 		if Solver.plane(p.y, high, slope, d) >= 0:
 			var low := 0.0
@@ -466,9 +497,13 @@ func plain_solve(p: Vector3, target: Vector3, kind: String, cut: bool) -> Dictio
 					high = u
 			var y := Solver.plane(p.y, high, slope, n)
 			if y >= margin:
-				return {"ok": true, "v": ray.normalized() * high + Vector3.UP * slope * high, "net_y": y}
-		slope += 0.32 / d
-	return {"ok": false, "reason": "speed_or_tape"}
+				return {"ok": true, "clean": true, "v": dir * high + Vector3.UP * slope * high, "slope": slope, "net_y": y}
+		if slope == top:
+			break
+		slope = minf(top, slope + Solver.STEP / d)
+	var out := Solver.refly(p, target, top)
+	out["clean"] = false
+	return out
 
 func solver_shortcuts_change_no_answer() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -480,13 +515,12 @@ func solver_shortcuts_change_no_answer() -> void:
 		var p := Vector3(rng.randf_range(-3.5, 3.5), rng.randf_range(0.1, 3.2), rng.randf_range(0.05, 9.0))
 		var target := Vector3(rng.randf_range(-3.0, 3.0), 0.0, -rng.randf_range(0.45, 8.0))
 		var kind: String = kinds[i % kinds.size()]
-		var cut := i % 7 == 0
-		var want := plain_solve(p, target, kind, cut)
-		if want.ok:
+		var want := plain_solve(p, target, kind)
+		if want.clean:
 			made += 1
-		if Solver.solve(p, target, kind, cut) != want:
+		if Solver.solve(p, target, kind) != want:
 			differ.append([kind, p, target])
-	check(made > 200 and made < 550, "setup: a mix of playable and impossible shots (%d of 600)" % made)
+	check(made > 200 and made < 550, "setup: a mix of clean and non-clean shots (%d of 600)" % made)
 	check(differ.is_empty(), "solver answers equal the plain search, %d differ %s" % [differ.size(), str(differ.slice(0, 2))])
 
 # ---------------------------------------------------------------- camera
@@ -803,8 +837,9 @@ func cpu_reads_your_depth() -> void:
 	check(share(choices("medium", high, back), drop) > 0.18, "medium does so too, less often %.2f" % share(choices("medium", high, back), drop))
 
 	var clears := choices("hard", high, at_net).filter(func(r: Dictionary) -> bool: return r.kind == "clear")
-	var deep := share(clears, func(r: Dictionary) -> bool: return r.depth > Court.HALF_L * 0.75)
-	check(deep > 0.7, "against a player at the net its clears go to the back line %.2f" % deep)
+	var deep := share(clears, func(r: Dictionary) -> bool: return r.depth > Court.HALF_L * 0.9)
+	check(deep > 0.9, "against a player at the net its clears go to the back line %.2f" % deep)
+	check(deeper_when_you_crowd("hard") > 0.04, "deeper than against a player in mid-court %.3f m" % deeper_when_you_crowd("hard"))
 	check(share(clears, func(r: Dictionary) -> bool: return r.x < 0.0) > 0.9, "away from where you stand")
 	var from_net := choices("hard", Vector3(1.0, 1.5, -1.0), at_net)
 	var push := share(from_net, func(r: Dictionary) -> bool: return r.kind == "push")
@@ -816,8 +851,18 @@ func cpu_reads_your_depth() -> void:
 	# easy is not made harder
 	var easy := choices("easy", high, back)
 	check(share(easy, drop) < 0.1, "easy does not start dropping %.2f" % share(easy, drop))
-	var easy_clears := choices("easy", high, at_net)
-	check(share(easy_clears, func(r: Dictionary) -> bool: return r.depth > Court.HALF_L * 0.75) < 0.5, "nor hunting the back line")
+	check(absf(deeper_when_you_crowd("easy")) < 0.04, "nor clearing deeper because you crowd the net %.3f m" % deeper_when_you_crowd("easy"))
+
+## How much deeper (m, on average) a level clears when you stand at the net than when you stand in mid-court.
+func deeper_when_you_crowd(level: String) -> float:
+	var mean := []
+	for z: float in [0.2, 0.5]:
+		var clears := choices(level, Vector3(1.5, 2.3, -4.0), Vector3(1.5, 0.0, Court.HALF_L * z)).filter(func(r: Dictionary) -> bool: return r.kind == "clear")
+		var sum := 0.0
+		for r: Dictionary in clears:
+			sum += r.depth
+		mean.append(sum / maxi(clears.size(), 1))
+	return mean[0] - mean[1]
 
 ## Measured where the shuttle really comes down, over whole matches: a CPU does not send a fourth shot
 ## running into a quarter you are covering.
@@ -899,6 +944,26 @@ func at_the_tape(hitter: int, y: float, speed: float) -> Match:
 	m.shuttle = Vector3(0.3, y - step.y * 0.5, -step.z * 0.5)
 	m.vel = v
 	return m
+
+## A lift from close to the net reaches the back of the court and is not a slow moon ball: real ones
+## are hit again about 1.6 s later, three out of four within 1.93 s.
+func net_lift_is_quick_and_lands_deep() -> void:
+	for z: float in [0.4, 0.5, 0.6, 0.8]:
+		for y: float in [0.6, 0.8, 1.0]:
+			for depth: float in [6.0, 7.0, 7.6]:
+				var target := Vector3(1.5, 0.0, -depth)
+				var p := Vector3(-1.0, y, z)
+				var v: Vector3 = Solver.solve(p, target, "lift").v
+				var miss: float = Flight.landing(p, v).pos.distance_to(target)
+				var t := 0.0
+				while v.y > 0.0 or p.y > 2.5:        # until it is back at smash height
+					v = Flight.advance(v)
+					p += v * DT
+					t += DT
+				var at := "lift from z %.1f, height %.1f to %.1f" % [z, y, depth]
+				check(miss < 0.05, "%s: lands %.2f m off" % [at, miss])
+				if z >= 0.5 and y >= 0.8:
+					check(t <= 1.93, "%s: %.2f s to come down" % [at, t])
 
 func net_cord_rolls_over_and_continues() -> void:
 	for hitter in 2:
@@ -995,6 +1060,93 @@ func cpu_plays_a_net_cord() -> void:
 	check(cords >= 4 and early > 0, "setup: net cords off a fast shot, some after the CPU had pressed (%d, %d)" % [cords, early])
 	check(spent == 0, "the CPU presses once for the new path after every cord (%d of %d did not)" % [spent, cords])
 	check(returned > 0, "and plays some of them (%d of %d)" % [returned, cords])
+
+## Play one rally strike from player 0 (local == world) at `contact` with `feet`, aiming at `cursor`.
+func rally_strike(contact: Vector3, feet: Vector3, cursor: Vector3, cmd_name: String, mod := false) -> Dictionary:
+	var m := Match.new(11, 1)
+	m.is_human = [true, false]
+	m.phase = Match.Phase.RALLY
+	m.last_hitter = 1
+	m.rally = 2
+	var v := Vector3(0.0, -2.5, 3.0)
+	var at := 18
+	var q := Vector3.ZERO
+	var w := v
+	for _i in at:
+		w = Flight.advance(w)
+		q += w * DT
+	m.shuttle = contact - q
+	m.vel = v
+	m.ath[0].pos = feet
+	m.ath[0].steps.feet = feet
+	m.ath[1].pos = Vector3(0.0, 0.0, -4.0 * Court.K)
+	m._new_flight("clear")
+	m.wins[0].incoming(m.flight_id, false)
+	m.ath[0].steps.opponent_contact()
+	var c0 := Command.new()
+	var c1 := Command.new()
+	c0.aim = cursor
+	var hit_vel := Vector3.ZERO
+	var struck := false
+	for t in 600:
+		c0.clear_pulses()
+		if t == 4:
+			c0.hit = cmd_name
+			c0.hit_mod = mod
+			c0.hit_src = "test"
+		m.tick(c0, c1)
+		if not struck and m.last_hitter == 0:
+			struck = true
+			hit_vel = m.vel
+		if m.phase == Match.Phase.POINT or m.phase == Match.Phase.OVER:
+			break
+	var rows := m.log_rows.filter(func(r): return r.event == "press" and r.status == "hit")
+	return {"hit": struck, "vel": hit_vel, "message": m.message, "landed_at": m.landed_at, "row": rows[0] if not rows.is_empty() else {}}
+
+func free_aim_lands_on_cursor() -> void:
+	var spots := [
+		[Vector3(0.18, 2.0, 1.0), Vector3(0.0, 0.0, 1.42)],
+		[Vector3(0.18, 2.0, 3.5), Vector3(0.0, 0.0, 3.92)],
+		[Vector3(0.18, 1.2, 5.0), Vector3(0.0, 0.0, 5.42)],
+	]
+	var targets := [Vector3(1.5, 0.0, -2.5), Vector3(-1.4, 0.0, -5.5), Vector3(0.3, 0.0, -4.0)]
+	var cleared := 0
+	var worst := 0.0
+	for sp: Array in spots:
+		for cmd_name: String in ["safe", "soft", "attack"]:
+			for tgt: Vector3 in targets:
+				var res := rally_strike(sp[0], sp[1], tgt, cmd_name)
+				check(res.hit and float(res.row.get("q", 0.0)) >= 0.85, "free aim setup %s at %s q=%.2f" % [cmd_name, str(sp[0]), float(res.row.get("q", 0.0))])
+				if res.message != "NET":
+					cleared += 1
+					var err := Vector2(res.landed_at.x - tgt.x, res.landed_at.z - tgt.z).length()
+					worst = maxf(worst, err)
+	check(cleared >= 18, "free aim: enough shots cleared the net (%d)" % cleared)
+	check(worst < 0.01, "free aim with q>=0.85 lands within 0.01 m of cursor (worst %.4f m)" % worst)
+
+func aiming_outside_lines_goes_out() -> void:
+	for tgt: Vector3 in [Vector3(Court.HALF_W + 0.45, 0.0, -4.0), Vector3(0.0, 0.0, -(Court.HALF_L + 0.45))]:
+		var res := rally_strike(Vector3(0.18, 2.0, 3.5), Vector3(0.0, 0.0, 3.92), tgt, "safe")
+		check(res.hit and res.message == "OUT", "aiming at %s goes OUT (got %s at %s)" % [str(tgt), res.message, str(res.landed_at)])
+
+func impossible_smash_flies_as_smash_into_net() -> void:
+	var res := rally_strike(Vector3(0.18, 2.2, 6.5), Vector3(0.0, 0.0, 6.92), Vector3(0.0, 0.0, -1.0), "attack")
+	check(res.hit and res.row.get("kind", "") == "smash" and res.row.get("wanted", "") == "smash" and res.message == "NET",
+		"deep smash aimed 1 m past net flies as smash into NET (hit=%s kind=%s msg=%s)" % [res.hit, res.row.get("kind", ""), res.message])
+
+func half_differs_from_smash_and_nothing_flies_back() -> void:
+	var e_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), Vector3(0.6, 0.0, -5.4), "attack", false)
+	var qe_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), Vector3(0.6, 0.0, -5.4), "attack", true)
+	check(e_shot.hit and qe_shot.hit and e_shot.row.get("kind", "") == "smash" and qe_shot.row.get("kind", "") == "half",
+		"E and Q+E strike smash vs half (%s / %s)" % [e_shot.row.get("kind", ""), qe_shot.row.get("kind", "")])
+	check(e_shot.vel.distance_to(qe_shot.vel) > 0.5, "Q+E and E at the same aim have different flight velocities (%s vs %s)" % [str(e_shot.vel), str(qe_shot.vel)])
+	var back := 0
+	for cmd_name: String in ["safe", "soft", "attack"]:
+		for tgt: Vector3 in [Vector3(0.0, 0.0, 3.0), Vector3(2.0, 0.0, -0.05), Vector3(-2.0, 0.0, -6.0)]:
+			var res := rally_strike(Vector3(0.18, 1.8, 3.0), Vector3(0.0, 0.0, 3.42), tgt, cmd_name)
+			if res.hit and res.vel.z >= 0.0:
+				back += 1
+	check(back == 0, "no shot flies back to own side (%d did)" % back)
 
 # ---------------------------------------------------------------- the real game scene
 func key(code: Key, down: bool) -> void:

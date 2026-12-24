@@ -42,6 +42,7 @@ Mọi AI Agent (Claude, Codex, Gemini, subagent...) khi làm việc trong reposi
 
 | Skill | Đường dẫn | Khi nào bắt buộc đọc |
 |---|---|---|
+| **Ponytail** | `.claude/skills/ponytail/SKILL.md` | Mọi việc đụng tới code (viết, sửa, refactor, review): đọc trước khi bắt đầu, mức `full`. |
 | **Senior Game Architect** | `.claude/skills/senior-game-architect/SKILL.md` | Thiết kế cơ chế gameplay, luật chơi, ngắm bắn, vật lý, AI, tối ưu WebGL, hoặc trước khi viết spec/plan. |
 | **Game Feel & Camera** | `.claude/skills/game-feel-and-camera/SKILL.md` | Sửa camera, vòng ngắm, halo, dấu `X`, hitstop, hoạt ảnh, SFX, HUD/UI trong trận. |
 | **Gameplay Verification & Review** | `.claude/skills/gameplay-verification-and-review/SKILL.md` | Viết test hồi quy, chạy 12 bộ test headless, phân tích `press_log.csv`, benchmark, hoặc review diff. |
