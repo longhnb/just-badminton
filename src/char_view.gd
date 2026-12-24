@@ -169,9 +169,10 @@ func _ease(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return 1.0 - pow(1.0 - x, 3.0)
 
-func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
+## `at` is where to draw the player (between the last two ticks).
+func update(a: Athlete, shuttle: Vector3, dt: float, at: Vector3 = a.pos) -> void:
 	var s := a.side
-	position = a.pos
+	position = at
 	var vh := Vector2(a.vel.x, a.vel.z)
 	var sp := vh.length()
 	# ---- dive save: `flat` is how much of the body is off its feet (0 standing, 1 stretched out)
@@ -190,7 +191,7 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	var fwd := Vector2(0, -s)
 	var want := fwd
 	if a.swing_charging or a.swinging:
-		var ad := Vector2(a.aim.x - a.pos.x, a.aim.z - a.pos.z)
+		var ad := Vector2(a.aim.x - at.x, a.aim.z - at.z)
 		if ad.length() > 0.5:
 			want = ad.normalized()
 	elif sp > 1.2:
@@ -233,7 +234,7 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	# ---- legs / feet (local space of yawn): thigh blob -> knee -> shin -> big flat shoe
 	if sp > 0.05:
 		gait_dir = Vector3(vh.x, 0.0, vh.y).normalized()
-	var body := Vector3(a.pos.x, 0.0, a.pos.z)
+	var body := Vector3(at.x, 0.0, at.z)
 	var flat_vel := Vector3(a.vel.x, 0.0, a.vel.z)
 	var held := a.grounded and not (diving or lying)
 	var warped := body.distance_to(gait_from) > 0.5   # put somewhere else (new point): no footstep to keep
@@ -318,7 +319,7 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 
 	# ---- arms: floating mittens
 	# stroke: forehand / backhand / around-the-head, from where the shuttle is (or was struck)
-	var stroke: String = a.last_stroke if (a.swinging and a.swing_hit) else Shots.stroke_of(shuttle - a.pos, s)
+	var stroke: String = a.last_stroke if (a.swinging and a.swing_hit) else Shots.stroke_of(shuttle - at, s)
 	var sh_r := tilt.transform * SHOULDER_L
 	var sh_l := tilt.transform * Vector3(-SHOULDER_L.x, SHOULDER_L.y, 0)
 	var ready_dir := Vector3(0.35, 1.0, -0.38).normalized()
@@ -380,8 +381,8 @@ func update(a: Athlete, shuttle: Vector3, dt: float) -> void:
 	xv = xv.normalized()
 	racket.transform = Transform3D(Basis(xv, yv, xv.cross(yv)), hand_pos - yv * 0.04)
 	# shadow
-	var sh_scale := 1.0 - clampf(a.pos.y * 0.25, 0.0, 0.5)
-	shadow.global_position = Vector3(a.pos.x, 0.012, a.pos.z)
+	var sh_scale := 1.0 - clampf(at.y * 0.25, 0.0, 0.5)
+	shadow.global_position = Vector3(at.x, 0.012, at.z)
 	shadow.scale = Vector3(1.25, 1.0, 0.95) * sh_scale
 	shadow.rotation.y = 0.0
 	if diving or lying:

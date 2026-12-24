@@ -11,17 +11,23 @@ const Rig = preload("res://src/rig.gd")
 const DT := Flight.DT
 const JUMP_RUN_SPEED := 5.9   # m/s the jump-smash decision assumes it can cover ground at
 const DIVE_REACH := 3.2       # metres a dive can still make up
+const PLAYS_DEEP := 0.62      # your depth (1 = baseline) past which a drop is worth it, and below which you are crowding the net
+const PLAYS_UP := 0.32
+const CORNER_RUN := 3         # shots running it will send into one quarter of your court while you cover it
+const LEFT_OPEN := 4.5         # metres from every one of those spots at which you have left that corner open
 
 ## reaction  seconds before it starts moving after you hit          speed   share of top speed it uses
 ## err       placement noise (metres)                                 smash   chance to commit to a jump smash
 ## attack    chance to pick an attacking shot (drive/kill/push/smash) dive    willingness to dive for a save
 ## tricks    chance of drop / net shots
+## tactics   reads how deep you stand (drop when you hang back, over your head when you crowd the net)
+##           and does not keep hitting a corner you are covering
 ## "novice" is a calibration opponent (not selectable): a casual human.
 const LEVELS := {
-	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4},
-	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75},
-	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0},
-	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5},
+	"easy": {"reaction": 0.55, "speed": 0.68, "err": 1.9, "smash": 0.0, "attack": 0.0, "dive": 0.0, "tricks": 0.05, "accuracy": 0.4, "tactics": false},
+	"medium": {"reaction": 0.32, "speed": 0.82, "err": 1.0, "smash": 0.2, "attack": 0.2, "dive": 0.2, "tricks": 0.1, "accuracy": 0.75, "tactics": true},
+	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "accuracy": 1.0, "tactics": true},
+	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "accuracy": 0.5, "tactics": false},
 }
 
 var i := 1
@@ -38,7 +44,9 @@ var planned := false
 var plan_v := Vector3.ZERO
 var plan_kind := "clear"
 var aim_goal := Vector3.ZERO
-var dived := false
+var _dive_decided_flight := -1
+var _landings: Array[Vector3] = []   # where its last few shots of this rally came down
+var _seen_flight := -1
 var last_phase := -1
 
 func _init(idx: int = 1, level: String = "medium", seed_value: int = 7) -> void:
@@ -192,9 +200,48 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 		else:
 			kind = "clear"
 			t = rng.randf_range(0.4, 1.0)
+	# two-beat play, on top of the stroke chosen above; not while defending, jumping or putting it away
+	if cfg.tactics and not airborne and not (fast and h < Shots.HIGH + 0.1) and not kind in ["smash", "slice", "kill"]:
+		var away := -signf(ox) if absf(ox) > 0.3 else signf(tx)
+		if depth > PLAYS_DEEP and rng.randf() < minf(1.0, trick * 2.0):
+			kind = "drop"
+			t = rng.randf_range(0.0, 0.35)
+			var cross := -signf(plan_p.x) if absf(plan_p.x) > 0.3 else away
+			tx = clampf(cross * 0.75 * Court.HALF_W + rng.randf_range(-err, err) * 0.7, -reach_x, reach_x)
+		elif depth < PLAYS_UP and rng.randf() < minf(1.0, atk * 1.5):
+			kind = "push" if dn < Shots.NET_ZONE and h < Shots.HIGH else "clear"
+			t = rng.randf_range(0.8, 1.0)
+			tx = clampf(away * 0.75 * Court.HALF_W + rng.randf_range(-err, err) * 0.7, -reach_x, reach_x)
 	t = clampf(t + rng.randf_range(-err, err) * 0.18, 0.0, 1.0)
 	plan_kind = kind
 	aim_goal = Vector3(tx, 0.0, -side * lerpf(0.6, Court.HALF_L - 0.4, t))
+	if cfg.tactics and _corner_is_worn_out(signf(aim_goal.x), o.pos):
+		aim_goal.x = -aim_goal.x
+
+## Note where its own shot is really going to land: the stroke, not the aim, decides how deep.
+func _watch_shot(m: Match) -> void:
+	if m.last_hitter != i or m.flight_id == _seen_flight or m.serve_active:
+		return
+	_seen_flight = m.flight_id
+	_landings.append(Flight.landing(m.shuttle, m.vel).pos)
+	if _landings.size() > CORNER_RUN:
+		_landings.pop_front()
+
+static func _corner(p: Vector3) -> Vector2i:
+	return Vector2i(1 if p.x >= 0.0 else -1, int(absf(p.z) > Court.HALF_L * 0.5))
+
+## The last shots all came down in one quarter, `x_side` would send another to that flank, and you
+## have not left the quarter open: you are still near one of those spots. (The flank is all the aim
+## controls for certain, so the next shot then goes to the other one.)
+func _corner_is_worn_out(x_side: float, you: Vector3) -> bool:
+	if _landings.size() < CORNER_RUN or x_side != float(_corner(_landings[0]).x):
+		return false
+	var near := false
+	for spot: Vector3 in _landings:
+		if _corner(spot) != _corner(_landings[0]):
+			return false
+		near = near or Vector2(spot.x - you.x, spot.z - you.z).length() <= LEFT_OPEN
+	return near
 
 # ------------------------------------------------------------------ output
 # _plan / _choose_shot pick the contact, the stroke and the target; what comes out is one intent pulse
@@ -205,6 +252,7 @@ const INTENT := {
 	"smash": "attack", "slice": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
 }
 var _pressed_flight := -1
+var _cord_flight := -1
 var _lead_flight := -1
 var _jump_flight := -1
 var _press_lead := 0.2
@@ -220,6 +268,8 @@ func think(m: Match) -> Command:
 			stage = 0
 			wait = rng.randf_range(0.5, 1.0)
 		planned = false
+		if m.phase == Match.Phase.SERVE:
+			_landings.clear()
 		last_phase = m.phase
 	cmd.aim = aim_goal
 	match m.phase:
@@ -253,12 +303,16 @@ func _rally(m: Match, a: Athlete, o: Athlete) -> void:
 	var side := a.side
 	cmd.aim = aim_goal
 	var hp := home(side, o.pos)
+	_watch_shot(m)
 	if m.last_hitter == i or m.since_hit < cfg.reaction:
 		planned = false
-		dived = false
 		replan = 0.0
 		_toward(a, hp)
 		return
+	# the tape changed the shot: a press sent for the old path is spent, so there is one more
+	if m.cord_flight == m.flight_id and _cord_flight != m.flight_id and m.wins[i].command == "":
+		_cord_flight = m.flight_id
+		_pressed_flight = -1
 	replan -= DT
 	var committed_jump := _jump_flight == m.flight_id and not a.grounded
 	if replan <= 0.0 and not committed_jump:     # once airborne the plan is frozen: replanning would drop the smash
@@ -274,11 +328,11 @@ func _rally(m: Match, a: Athlete, o: Athlete) -> void:
 	_toward(a, stand)
 	if dist < 0.08:
 		cmd.move = Vector2.ZERO
-	# one dive when running cannot get there in time (a dive costs a second on the floor)
+	# running cannot get there in time: dive or let it go, decided once (a dive costs a second on the floor)
 	var short_by := dist - Rig.RUN_FWD * maxf(plan_t, 0.0)
-	if not dived and a.grounded and plan_t < 0.35 and short_by > 0.35 and dist < DIVE_REACH and rng.randf() < cfg.dive * 0.015:
-		cmd.dive = true
-		dived = true
+	if m.flight_id != _dive_decided_flight and a.grounded and plan_t < 0.35 and short_by > 0.35 and dist < DIVE_REACH:
+		_dive_decided_flight = m.flight_id
+		cmd.dive = rng.randf() < cfg.dive
 	if m.flight_id != _lead_flight:
 		_lead_flight = m.flight_id
 		_press_lead = clampf(0.15 + rng.randf_range(-1.0, 1.0) * float(cfg.err) * 0.045, 0.02, 0.3)

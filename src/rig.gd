@@ -38,6 +38,17 @@ const LOCK := 4                  # ~33 ms
 const TOL_EASY := 0.115
 const TOL_NORMAL := 0.075
 
+# --- assist off: what a poor contact can cost (q = contact quality, aim in [-1, 1])
+const RISK_AIM := 0.85           # aiming closer to a side or back line than this ...
+const RISK_LINE_Q := 0.72        # ... below this quality can miss the court
+const RISK_NET_Q := 0.65         # below this a net shot or kill is never turned into a lift
+const TAPE_SAG := 0.5            # and loses this many metres of net clearance per point of quality under it
+
+# --- net cord: a shuttle meeting the tape this close, with this much pace, rolls over
+const CORD_BELOW := 0.035        # m under the top of the net
+const CORD_ABOVE := 0.015        # m over it
+const CORD_PACE := 3.5           # m/s towards the other side
+
 # --- locomotion (m/s, m/s^2)
 const RUN_FWD := 5.8
 const RUN_BACK := 4.55

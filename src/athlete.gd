@@ -5,7 +5,6 @@ const Steps = preload("res://src/steps.gd")
 const DT := Flight.DT
 
 const SHOULDER_Y := 0.95
-const REACH := 1.5         # shoulder -> shuttle distance within which the "you can hit it" ring shows
 const SWING_FWD := 0.075   # time of the fast forward stroke
 const SWING_WINDOW := 0.2  # how long after the start of a swing the view still follows the shuttle
 const SWING_TOTAL := 0.36
@@ -26,9 +25,9 @@ var contact_pos := Vector3.ZERO
 var last_kind := ""
 var last_quality := 1.0
 var last_stroke := "fore"
-var last_label := ""
 # for visuals
 var aim := Vector3.ZERO
+var prev_pos := Vector3.ZERO
 var stride := 0.0
 var split := 0.0              # opponent-just-hit "split step"
 var steps := Steps.new()      # locomotion state (hitter-local)
@@ -39,15 +38,9 @@ func _init(s: float = 1.0) -> void:
 func shoulder() -> Vector3:
 	return pos + Vector3(0.18 * side, SHOULDER_Y, 0.0)
 
-## Where the racket face meets the shuttle best: in front of the body, a bit above the shoulder.
-func strike_point() -> Vector3:
-	return pos + Vector3(0.22 * side, SHOULDER_Y + 0.28, -0.5 * side)
-
-func reach_radius() -> float:
-	return REACH
-
 ## A dive is a fixed flight and a jump is a fixed hop.
 func step(cmd: Object, bounds: Rect2) -> void:
+	prev_pos = pos
 	aim = cmd.aim
 	var s := side
 	steps.feet = Vector3(pos.x * s, pos.y, pos.z * s)

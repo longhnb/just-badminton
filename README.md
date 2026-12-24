@@ -13,7 +13,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Di chuyển | `W A S D` hoặc mũi tên |
 | Bay người cứu cầu | `Shift` + hướng (bấm `Shift` sớm hơn hướng một chút vẫn tính; chỉ `Shift` thì bay lên lưới). Bấm chuột riêng để đánh; sau đó nằm sàn một nhịp rồi mới dậy |
 | Nhảy | `Space` (bấm rồi đánh khi đang lên để đập) |
-| **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
+| **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; khi `Assist` bật, game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
 | Đánh sâu (phông / nâng) | Chuột trái hoặc `J` |
 | Đánh ngắn (bỏ nhỏ / chặn) | Chuột phải hoặc `K` |
 | Tấn công (đập / drive / đẩy) | `E` |
@@ -25,6 +25,8 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Tạm dừng (có nút `PLAY AGAIN` và `MENU`) | `P` hoặc `Esc` |
 
 Chỉ **lúc bấm xuống** mới có tác dụng: giữ phím hay nhả chuột không làm gì. Bấm sớm một chút cũng được, game tự chọn điểm chạm tốt nhất trong 0,2 giây (khoảng 0,33 giây khi đỡ cú tấn công).
+
+Trên sân: **dấu `X` hồng** đánh dấu điểm cầu sẽ rơi, vòng quanh nó co lại khi cầu xuống thấp. Khi cầu bay cao hoặc sâu về sân mình, camera lùi ra. **Vòng sáng quanh cầu** chỉ hiện khi cầu đang trong tầm đánh (xanh ngọc = điểm chạm đẹp, trắng = đánh được). **Cung ngoài cùng dưới chân** là thế trụ: càng dài càng vững; xanh = đủ để đánh choàng đầu, vàng = đang phanh hoặc hồi, cam đỏ = mất trụ hoặc đang bay người; khi nằm sàn, cung đầy dần đến lúc đánh lại được. Vòng ngắm tính theo thế người hiện tại (giữ `Q` thì đổi theo); lúc cầu chưa tới tầm, vòng tạm theo một cú phông sạch.
 
 ### Các cú đánh
 
@@ -46,13 +48,28 @@ Cú được chọn từ **nút bạn bấm, độ cao chạm cầu, khoảng c�
 
 Giữ `Q` khi bấm: đập thành đập nửa lực, bỏ nhỏ/gài lưới thành cú cắt. Cú nào không thể đánh được từ vị trí đó thì game hạ xuống drive hoặc lift.
 
-Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30) và sân; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
+### Assist (bật / tắt trên menu)
+
+`Assist: ON` (mặc định) giữ mọi cú trong sân và qua lưới. `Assist: OFF` đổi được ăn lấy rủi ro, chỉ cho bạn (máy luôn bật):
+
+- Cửa sổ bấm sau cú tấn công còn 0,2 giây, và cầu phải ở sát điểm đã tính hơn.
+- **Ra ngoài:** mất thăng bằng (chất lượng chạm dưới 0,72) mà ngắm sát biên dọc thì cầu có thể ra ngoài; ngắm sát biên cuối sân cũng vậy với phông, nâng, drive. Vòng hồng cũng chạy ra ngoài vạch theo.
+- **Mắc lưới:** chất lượng chạm dưới 0,65 thì gài lưới và vồ bay thấp hơn, game không đổi chúng thành cú nâng (vài vị trí rất thấp sát lưới vì thế sẽ đánh hụt). Càng mất thăng bằng càng thấp, nhưng phải xuống khoảng 0,55 (vồ) hoặc 0,50 (gài lưới) cầu mới chạm tới băng lưới, nên khi chơi hiếm gặp.
+
+**Cầu chạm băng lưới:** cầu đi đủ nhanh (trên 3,5 m/s) mà cắt đúng mép băng thì lăn qua, rơi sát lưới bên kia và pha cầu tiếp tục. Thấp hơn hoặc chậm hơn là `NET`; cú gài lưới thường chậm hơn mức đó. Chỉ cú đánh khi tắt Assist mới xuống tới tầm này.
+
+Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30), sân và Assist; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
 
 Vòng quanh cầu khi cầu trong tầm vợt: **trắng** = chạm được, **xanh lơ nhấp nháy** = điểm ngọt.
 
 ## Log
 
 Hai file cục bộ trong `user://`, không gửi đi đâu: `press_log.csv` (mỗi lần bấm một dòng, ghi nối tiếp, cột `session` phân biệt các lần mở game) và `match-reset-debug.jsonl`. File quá 1 MB được đổi thành `.old` (trừ khi đường dẫn được chỉ định bằng `MATCH_RESET_LOG`). Chạy headless (test) thì ghi vào file `_headless` riêng.
+
+```sh
+python3 tools/analyze_press_log.py                  # thống kê các lần bấm của người chơi (tự tìm press_log.csv trên macOS)
+python3 tools/analyze_press_log.py <file.csv> ...   # hoặc chỉ đích danh file
+```
 
 ## Kiểm thử
 
@@ -101,6 +118,7 @@ main.tscn            cảnh gốc (chỉ gắn src/game.gd)
 src/                 toàn bộ game, một phiên bản duy nhất (xem docs/JV-ANALYSIS.md mục 4)
 assets/fonts/        Nunito (SIL OFL 1.1, kèm OFL.txt) – phông tròn cho toàn bộ UI
 tests/               kiểm thử headless
+tools/               phân tích log (Python 3, chỉ thư viện chuẩn)
 docs/                phân tích thiết kế (JV-ANALYSIS.md), brainstorm
 docs/generated/      file do test ghi ra
 docs/history/        review và số đo của các phiên bản cũ, không còn mô tả code hiện tại

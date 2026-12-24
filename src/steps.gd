@@ -101,20 +101,19 @@ func tick(stick: Vector2, jump := false, save := false) -> void:
 	tired = 12 if braking else maxi(0, tired - 1)
 	balance = clampf(1.0 - tired * 0.018 - settle * 0.012 - (0.3 if dive > 0 else 0.0), 0.45, 1.0)
 
-func forecast_copy():
-	var c = get_script().new()
-	c.feet = feet
-	c.velocity = velocity
-	c.dive = dive
-	c.down = down
-	c.settle = settle
-	c.axis = axis
-	c.tired = tired
-	c.split = split
-	c.phase = phase
-	c.jump_request = jump_request
-	c.dive_wait = dive_wait
-	c.balance = balance
-	c.lo = lo
-	c.hi = hi
-	return c
+## Take over another body's state: the forecast runs on one ghost instead of a new one each tick.
+func copy_from(src) -> void:
+	feet = src.feet
+	velocity = src.velocity
+	phase = src.phase
+	split = src.split
+	dive = src.dive
+	down = src.down
+	settle = src.settle
+	axis = src.axis
+	balance = src.balance
+	tired = src.tired
+	jump_request = src.jump_request
+	dive_wait = src.dive_wait
+	lo = src.lo
+	hi = src.hi

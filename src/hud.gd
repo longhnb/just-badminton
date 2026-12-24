@@ -10,10 +10,12 @@ signal menu_pressed
 signal level_selected(level: String)
 signal points_selected(points: int)
 signal venue_selected(venue: String)
+signal assist_selected(on: bool)
 
 enum Mode { MENU, PLAY, PAUSE, END }
 
 const VIEW := Vector2(1280, 720)
+const HINT_POINTS := 2        # the control hint is shown until this many points have been played
 const SPOT_SHADER := """
 shader_type canvas_item;
 uniform vec2 spot = vec2(0.5, 0.5);
@@ -71,6 +73,7 @@ var _end_stats: Label
 var _level_btns := {}
 var _points_btns := {}
 var _venue_btns := {}
+var _assist_btns := {}
 var _call_tw: Tween
 var _pop_tw: Tween
 var _pop_until := 0.0
@@ -220,9 +223,17 @@ func _build_menu() -> void:
 		_venue_btns[k] = b3
 		_menu.add_child(b3)
 		x += 140.0
+	K.label(_menu, "ASSIST", Rect2(300, 376, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	x = 300.0
+	for on: bool in [true, false]:
+		var b4 := K.button("ON" if on else "OFF", Rect2(x, 400, 130, 40), func(): assist_selected.emit(on); K.mark_selected(_assist_btns, on), 18)
+		_assist_btns[on] = b4
+		_menu.add_child(b4)
+		x += 140.0
+	K.label(_menu, "off: a poor contact can send a risky shot out or into the net", Rect2(584, 400, 500, 40), 14, Color("c9cde0"), K.INK, 0, 700).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
-	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
+	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth (the pink ring shows where): with assist on the shot always lands in the court\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
+	K.label(_menu, help, Rect2(0, 450, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
 	add_child(_end)
@@ -237,10 +248,11 @@ func _build_end() -> void:
 	_end.add_child(K.button("MENU", Rect2(560, 530, 160, 44), func(): menu_pressed.emit(), 18))
 
 # ---------------------------------------------------------------- public API
-func setup(level: String, points: int, venue: String) -> void:
+func setup(level: String, points: int, venue: String, assist := true) -> void:
 	K.mark_selected(_level_btns, level)
 	K.mark_selected(_points_btns, points)
 	K.mark_selected(_venue_btns, venue)
+	K.mark_selected(_assist_btns, assist)
 
 func select_venue(venue: String) -> void:
 	K.mark_selected(_venue_btns, venue)
@@ -340,7 +352,7 @@ static func score_text(m: Match) -> String:
 func score_mismatch(m: Match) -> bool:
 	return mode != Mode.MENU and _score.text != score_text(m)
 
-func refresh(m: Match, cam: Camera3D) -> void:
+func refresh(m: Match, cam: Camera3D, shuttle_at: Vector3 = m.shuttle) -> void:
 	if mode == Mode.MENU:
 		return
 	_score.text = score_text(m)
@@ -354,9 +366,11 @@ func refresh(m: Match, cam: Camera3D) -> void:
 		_pop_until = 0.0
 		_set_pop_visible(false)
 	_update_chat(now)
-	_update_bubble(m, cam)
+	_update_bubble(m, cam, shuttle_at)
 
 static func _hint_for(m: Match) -> String:
+	if m.score[0] + m.score[1] >= HINT_POINTS:
+		return ""                 # later it would only cover the feet of a player at the baseline
 	match m.phase:
 		Match.Phase.SERVE:
 			return "click to toss, click again to hit   ·   left = high, right = short, E = flick   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
@@ -403,15 +417,15 @@ static func edge_indicator(view: Rect2, inner: Rect2, p: Vector2, behind: bool) 
 	var ic := inner.get_center()
 	return {"visible": true, "pos": ic + d * k, "dir": d.normalized()}
 
-func _update_bubble(m: Match, cam: Camera3D) -> void:
+func _update_bubble(m: Match, cam: Camera3D, shuttle_at: Vector3) -> void:
 	var live := mode == Mode.PLAY and (m.phase == Match.Phase.RALLY or m.phase == Match.Phase.TOSS)
 	if not live:
 		_bubble.visible = false
 		return
 	var view := Rect2(Vector2.ZERO, VIEW)
 	var inner := Rect2(46, 96, VIEW.x - 92, VIEW.y - 96 - 70)
-	var sp := cam.unproject_position(m.shuttle)
-	var res := edge_indicator(view, inner, sp, cam.is_position_behind(m.shuttle))
+	var sp := cam.unproject_position(shuttle_at)
+	var res := edge_indicator(view, inner, sp, cam.is_position_behind(shuttle_at))
 	_bubble.visible = res.visible
 	if res.visible:
 		_bubble.position = res.pos

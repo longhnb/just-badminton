@@ -10,6 +10,7 @@ var window_assist := R.WINDOW_ASSIST
 var lock_ticks := R.LOCK
 var hand := 1
 var guard := -1
+var _ghost := M.new()      # the body the forecast walks forward
 var command := ""
 var modifier := false
 var pressed := -1
@@ -20,7 +21,7 @@ var incoming_attack := false
 var last_error := ""
 var locked_aim := Vector2.ZERO
 var locked_at := -1
-var relaxed := true          # assist: wider window after an attack, looser contact tolerance
+var relaxed := true          # assist: wider window after an attack, looser contact tolerance, safe strokes
 
 ## Call once for each NEW incoming flight, never per input.
 func incoming(id: int, attack: bool) -> void:
@@ -63,6 +64,13 @@ func press(t: int, id: int, cmd: String, mod := false) -> bool:
 	modifier = mod
 	return true
 
+## The shuttle changed course mid-flight (net cord): a locked contact was for the old path, and it is
+## no longer a fast ball. A press already made stays, with its deadline.
+func deflected() -> void:
+	plan = {}
+	locked_at = -1
+	incoming_attack = false
+
 ## Drop a pending command (pause, focus loss, end of the flight). Returns whether there was one.
 func cancel() -> bool:
 	var had := command != ""
@@ -70,15 +78,19 @@ func cancel() -> bool:
 	plan = {}
 	return had
 
+## A shuttle too quick for a full swing (hitter-local velocity): only the quick strokes are on.
+func is_fast(v: Vector3) -> bool:
+	return incoming_attack or (v.z > 12 and v.y < -1.6)
+
 func preview(t: int, m: M, stick: Vector2, p: Vector3, v: Vector3) -> Dictionary:
-	var ghost: M = m.forecast_copy()
+	_ghost.copy_from(m)
 	var best := {}
 	var score := -INF
 	for k in range(deadline - t + 1):
 		if p.z > 0.04:
-			var s := S.pose(ghost, p, hand, t + k - pressed >= 9)
+			var s := S.pose(_ghost, p, hand, t + k - pressed >= 9)
 			if s.error == "":
-				var speed_def := incoming_attack or (v.z > 12 and v.y < -1.6)
+				var speed_def := is_fast(v)
 				var cost := absf(s.front - 0.42) * 0.26 + k * 0.006
 				cost += maxf(0, 0.65 - p.y) * 0.92
 				if not speed_def:
@@ -97,7 +109,7 @@ func preview(t: int, m: M, stick: Vector2, p: Vector3, v: Vector3) -> Dictionary
 			break
 		p = next
 		v = nv
-		ghost.tick(stick)
+		_ghost.tick(stick)
 	return best
 
 func done(reason: String) -> Dictionary:
@@ -134,7 +146,7 @@ func tick(t: int, id: int, m: M, stick: Vector2, p: Vector3, v: Vector3, aim: Ve
 		return done("trajectory_changed")
 	var prep := clampf(float(t - pressed) / (3.0 if plan.fast else 8.0), 0.0, 1.0)
 	s.q = clampf(s.q - (1.0 - prep) * 0.14, 0.3, 1.0)
-	var shot := S.launch(s, command, modifier, locked_aim, plan.fast, service_side)
+	var shot := S.launch(s, command, modifier, locked_aim, plan.fast, service_side, relaxed)
 	if not shot.ok:
 		return done(shot.reason)
 	shot["reach_error"] = plan.pose.point.distance_to(p)

@@ -179,41 +179,59 @@ func test_ai_matches() -> void:
 	var b := run_match("hard", "medium", 9, 11)
 	check(a.score == b.score and a.ticks == b.ticks, "determinism: same seed, same match")
 
+## Two promises over whole CPU matches: you are never cut out of the picture, and the shuttle is never
+## lost up to 6 m. Higher than that it may leave over the top, and then the off-screen marker is on.
+## (The camera does not chase it: that would cost you your feet.) Fixed seeds, so a failure repeats.
+## The level is set on the CPU itself: the scene takes its own from the saved settings.
 func test_camera() -> void:
 	await process_frame
-	var g = load("res://src/game.gd").new()
-	g.demo = true
-	g.level = "hard"
-	g.points = 5
-	root.add_child(g)
 	var off := 0
 	var frames := 0
 	var worst := 0
-	var run := 0
-	var view := Rect2(Vector2.ZERO, g.get_viewport().get_visible_rect().size)
-	for i in 120 * 60 * 3:
-		g._physics_process(DT)
-		if i % 2 == 0:
-			g._process(1.0 / 60.0)
-			if g.m.phase == Match.Phase.RALLY:
-				frames += 1
-				var sp: Vector2 = g.cam.unproject_position(g.m.shuttle)
-				var ok: bool = (not g.cam.is_position_behind(g.m.shuttle)) and view.grow(-6).has_point(sp)
-				if not ok:
-					if off < 8:
-						print('  off-screen: shuttle ', g.m.shuttle.snapped(Vector3.ONE * 0.01), ' screen ', sp.snapped(Vector2.ONE), ' human ', g.m.ath[0].pos.snapped(Vector3.ONE * 0.01), ' cam ', g.cam.position.snapped(Vector3.ONE * 0.01))
-					off += 1
-					run += 1
-					worst = maxi(worst, run)
-				else:
-					run = 0
-		if g.m.phase == Match.Phase.OVER:
-			break
-	print("camera: %d rally frames, shuttle off-screen %d, longest run %d, score %s" % [frames, off, worst, str(g.m.score)])
-	check(frames > 200, "camera: enough rally frames observed")
-	check(float(off) / maxf(frames, 1) < 0.01, "camera: shuttle on screen in >99%% of rally frames (off %d/%d)" % [off, frames])
-	check(worst < 20, "camera: never loses the shuttle for long (run %d)" % worst)
-	g.queue_free()
+	var low := 0        # lost while no higher than 6 m
+	var beside := 0     # lost any other way than over the top
+	var unmarked := 0   # lost with the off-screen marker not showing
+	var cut := 0        # your feet or head out of the picture
+	for seed_v in 4:
+		var g = load("res://src/game.gd").new()
+		g.demo = true
+		g.points = 5
+		root.add_child(g)
+		seed(seed_v)        # the camera shake draws on the global generator
+		g.ai = AI.new(1, "hard", seed_v)
+		var run := 0
+		var view := Rect2(Vector2.ZERO, g.get_viewport().get_visible_rect().size)
+		for i in 120 * 60 * 3:
+			g._physics_process(DT)
+			if i % 2 == 0:
+				g._process(1.0 / 60.0)
+				if g.m.phase == Match.Phase.RALLY:
+					frames += 1
+					var you: Vector3 = g.m.ath[0].pos
+					if not view.has_point(g.cam.unproject_position(you)) or not view.has_point(g.cam.unproject_position(you + Vector3(0, 1.75, 0))):
+						cut += 1
+					var sp: Vector2 = g.cam.unproject_position(g.m.shuttle)
+					var ok: bool = (not g.cam.is_position_behind(g.m.shuttle)) and view.grow(-6).has_point(sp)
+					if not ok:
+						if off < 8:
+							print('  off-screen: shuttle ', g.m.shuttle.snapped(Vector3.ONE * 0.01), ' screen ', sp.snapped(Vector2.ONE), ' human ', g.m.ath[0].pos.snapped(Vector3.ONE * 0.01), ' cam ', g.cam.position.snapped(Vector3.ONE * 0.01))
+						off += 1
+						run += 1
+						worst = maxi(worst, run)
+						low += int(g.m.shuttle.y <= 6.0)
+						beside += int(sp.y >= 6.0)
+						unmarked += int(not g.hud._bubble.visible)
+					else:
+						run = 0
+			if g.m.phase == Match.Phase.OVER:
+				break
+		g.free()
+	print("camera: %d rally frames, shuttle off-screen %d, longest run %d" % [frames, off, worst])
+	check(frames > 800, "camera: enough rally frames observed")
+	check(cut == 0, "camera: your feet and head stay in the picture (%d frames cut)" % cut)
+	check(low == 0, "camera: a shuttle up to 6 m high is never lost (%d frames)" % low)
+	check(beside == 0, "camera: a higher one is only ever lost over the top (%d frames otherwise)" % beside)
+	check(unmarked == 0, "camera: and the off-screen marker shows all that time (%d frames without it)" % unmarked)
 
 
 func test_edge_indicator() -> void:

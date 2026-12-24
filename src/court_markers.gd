@@ -1,20 +1,29 @@
 extends Node3D
-## Ground markers drawn on the court: aim reticle (pink ring + plus), landing "X", the cyan foot
-## ring with the green arc under the human.
+## Ground markers drawn on the court: aim reticle (pink ring + plus), landing "X" with a ring that
+## closes in as the shuttle comes down, the cyan foot ring with the footing arc under the human.
 const Match = preload("res://src/match_sim.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Flight = preload("res://src/flight.gd")
+const Steps = preload("res://src/steps.gd")
+const Rig = preload("res://src/rig.gd")
 const T = preload("res://src/toon.gd")
 const UI = preload("res://src/ui_kit.gd")
 
 const PINK := Color("ff3f9e")
 const INK := Color(0.03, 0.12, 0.16, 1.0)
+const STEADY := Color("52e86f")
+const UNSTEADY := Color("ffd23f")
+const FALLEN := Color("ff6b6b")
+const RING_HIGH := 4.5       # shuttle height at which the landing ring is widest
+const RING_WIDE := 2.2
+const RING_TIGHT := 0.55
 
 var _aim := Node3D.new()
 var _aim_ring: MeshInstance3D
 var _aim_plus: Array[MeshInstance3D] = []
 var _aim_label := Label3D.new()
 var _land := Node3D.new()
+var _land_ring := Node3D.new()
 var _foot := MeshInstance3D.new()
 var _foot_mesh := ImmediateMesh.new()
 var _land_cache := Vector3.ZERO
@@ -53,6 +62,13 @@ func _ready() -> void:
 		var p := T.box(_land, PINK, Vector3(0, 0.036, 0), Vector3(0.52, 0.004, 0.09))
 		p.material_override = T.unshaded(PINK)
 		p.rotation.y = s * PI / 4.0
+	# the ring: a dark edge under a light band, so it reads on the orange court as well as on wood
+	_land.add_child(_land_ring)
+	T.ring(_land_ring, INK, 0.6, 0.06, Vector3(0, 0.026, 0))
+	T.ring(_land_ring, Color("ffd6ee"), 0.6, 0.03, Vector3(0, 0.04, 0), 0.95)
+	for band: MeshInstance3D in _land_ring.get_children():
+		band.scale.y = 0.2           # flat on the floor, not a tube
+		(band.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_land.visible = false
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -64,7 +80,7 @@ func _ready() -> void:
 	add_child(_foot)
 	_foot.mesh = _foot_mesh
 
-func update(m: Match, dt: float, playing: bool) -> void:
+func update(m: Match, dt: float, playing: bool, mod_held := false, at: Vector3 = m.ath[0].pos) -> void:
 	var a: Athlete = m.ath[0]
 	# aim reticle: turns red when the serve target is illegal
 	var aim := Vector3(0, 0, -5)
@@ -72,7 +88,7 @@ func update(m: Match, dt: float, playing: bool) -> void:
 	if playing:
 		# the reticle shows where the shot WILL go: the cursor is resolved into a legal target for
 		# the stroke you are about to play (same function the match uses at contact)
-		var pl := m.plan_shot(0, a.aim)
+		var pl := m.plan_shot(0, a.aim, mod_held)
 		aim = pl.tgt
 		var serving: bool = (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS) and m.server == 0
 		var incoming: bool = m.phase == Match.Phase.RALLY and m.last_hitter != 0 and m.shuttle.z > 0.0 and m.shuttle.distance_to(a.pos) < 5.0
@@ -95,7 +111,32 @@ func update(m: Match, dt: float, playing: bool) -> void:
 			_land_t = 0.05
 			_land_cache = Flight.landing(m.shuttle, m.vel).pos
 		_land.global_position = Vector3(_land_cache.x, 0.0, _land_cache.z)
-	_draw_foot(a, playing)
+		_size_land_ring(m.shuttle, m.vel)
+	_draw_foot(a, playing, at)
+
+## Width says how long is left: wide while the shuttle is high, tight and solid as it arrives. While it
+## is still climbing it counts as being at the top of its climb, so the ring only ever closes.
+func _size_land_ring(p: Vector3, v: Vector3) -> void:
+	var height := p.y
+	while v.y > 0.0:
+		v = Flight.advance(v)
+		height += v.y * Flight.DT
+	var up := clampf(height / RING_HIGH, 0.0, 1.0)
+	var k := lerpf(RING_TIGHT, RING_WIDE, up)
+	_land_ring.scale = Vector3(k, 1.0, k)
+	for band: MeshInstance3D in _land_ring.get_children():
+		(band.material_override as StandardMaterial3D).albedo_color.a = lerpf(1.0, 0.55, up)
+
+## What the arc under the human says about the footing: how much of it is left, and how bad.
+## On the floor it fills up instead, so the player sees when a stroke is possible again.
+static func foot_gauge(st: Steps) -> Dictionary:
+	if st.phase == "down":
+		return {"ratio": clampf(1.0 - float(st.down) / float(Rig.DOWN_TICKS), 0.05, 1.0), "color": FALLEN}
+	var ratio := clampf(inverse_lerp(0.45, 1.0, st.balance), 0.08, 1.0)
+	var col := STEADY if st.balance >= 0.79 else UNSTEADY       # 0.79: enough to go around the head
+	if st.phase == "dive" or st.balance < 0.60:
+		col = FALLEN
+	return {"ratio": ratio, "color": col}
 
 static func arc_band(mesh: ImmediateMesh, c: Vector3, r0: float, r1: float, a0: float, a1: float, col: Color) -> void:
 	var segs := maxi(2, int(absf(a1 - a0) / TAU * 64.0))
@@ -109,17 +150,19 @@ static func arc_band(mesh: ImmediateMesh, c: Vector3, r0: float, r1: float, a0: 
 		mesh.surface_add_vertex(c + d * r1)
 	mesh.surface_end()
 
-func _draw_foot(a: Athlete, playing: bool) -> void:
+func _draw_foot(a: Athlete, playing: bool, at: Vector3) -> void:
 	_foot_mesh.clear_surfaces()
 	if not playing:
 		return
-	var c := Vector3(a.pos.x, 0.04, a.pos.z)
+	var c := Vector3(at.x, 0.04, at.z)
 	var up := Vector3(0, 0.012, 0)
 	arc_band(_foot_mesh, c, 0.50, 0.66, 0.0, TAU, INK)
 	arc_band(_foot_mesh, c + up, 0.535, 0.625, 0.0, TAU, Color("33d6ee"))
 	arc_band(_foot_mesh, c, 0.0, 0.2, 0.0, TAU, INK)
 	arc_band(_foot_mesh, c + up * 1.5, 0.0, 0.15, 0.0, TAU, Color("33d6ee"))
+	var gauge := foot_gauge(a.steps)
 	var span := TAU * 0.78
+	var lit: float = span * gauge.ratio
 	var mid := PI / 2.0
 	arc_band(_foot_mesh, c, 0.70, 0.86, mid - span * 0.5, mid + span * 0.5, INK)
-	arc_band(_foot_mesh, c + up, 0.735, 0.825, mid - span * 0.5, mid + span * 0.5, Color("52e86f"))
+	arc_band(_foot_mesh, c + up, 0.735, 0.825, mid - lit * 0.5, mid + lit * 0.5, gauge.color)

@@ -27,14 +27,22 @@ static func segment(a: Vector3, b: Vector3) -> Dictionary:
 		return {"type": "floor", "point": a.lerp(b, floor_t)}
 	return {}
 
+static var _tape_y := 0.0      # height of the last shot flown where it crossed plane `n`, -1 if it never did
+
 ## 2-D projection of the same integrator; stop exactly on plane d. Returns height there (or -1).
-static func plane(h: float, u: float, slope: float, d: float) -> float:
+## On the way it notes in _tape_y the height at the nearer plane n: one flight answers both.
+static func plane(h: float, u: float, slope: float, d: float, n := -1.0) -> float:
 	var x := 0.0
 	var w := u * slope
-	for n in 520:
+	var before_tape := n >= 0.0
+	_tape_y = -1.0
+	for step in 520:
 		var k := 1.0 - Flight.DRAG * sqrt(u * u + w * w) * H
 		u *= k
 		w = w * k - Flight.G * H
+		if before_tape and x + u * H >= n:
+			before_tape = false
+			_tape_y = h + w * (n - x) / u
 		if x + u * H >= d:
 			return h + w * (d - x) / u
 		h += w * H
@@ -52,7 +60,8 @@ const PROFILE := {
 	"half": [1.80, 0.13, 43.0], "jump_smash": [0.79, 0.10, 78.0],
 }
 
-static func solve(p: Vector3, target: Vector3, kind: String, cut := false) -> Dictionary:
+## `sag` takes that many metres off the clearance over the tape (a badly hit shot without assist).
+static func solve(p: Vector3, target: Vector3, kind: String, cut := false, sag := 0.0) -> Dictionary:
 	if p.z <= 0 or target.z >= 0 or not PROFILE.has(kind) or p.y <= 0:
 		return {"ok": false, "reason": "geometry"}
 	var ray := Vector3(target.x - p.x, 0, target.z - p.z)
@@ -60,7 +69,7 @@ static func solve(p: Vector3, target: Vector3, kind: String, cut := false) -> Di
 	var n := d * p.z / (p.z - target.z)
 	var spec: Array = PROFILE[kind]
 	var attack := kind in ["smash", "jump_smash", "half", "kill"]
-	var margin := TAPE + CORK + float(spec[1])
+	var margin := TAPE + CORK + float(spec[1]) - sag
 	var rise := float(spec[0]) + (0.34 if cut else 0.0)
 	var slope := maxf((rise - p.y) / d, (margin - p.y) / n)
 	var cap := float(spec[2]) * (0.85 if cut else 1.0)
@@ -68,16 +77,21 @@ static func solve(p: Vector3, target: Vector3, kind: String, cut := false) -> Di
 		if attack and slope >= 0:
 			return {"ok": false, "reason": "angle"}
 		var high := cap / sqrt(1.0 + slope * slope)
-		if plane(p.y, high, slope, d) >= 0:
+		# At one launch angle a faster shot crosses the tape higher. So the angle is settled as soon as
+		# the fastest shot, or any shot that still arrives, is below the margin there.
+		if plane(p.y, high, slope, d, n) >= 0 and _tape_y >= margin:
 			var low := 0.0
+			var best_y := _tape_y      # tape height of the shot at speed `high`
 			for j in 17:
 				var u := (low + high) * 0.5
-				if plane(p.y, u, slope, d) < 0:
+				if plane(p.y, u, slope, d, n) < 0:
 					low = u
 				else:
 					high = u
-			var y := plane(p.y, high, slope, n)
-			if y >= margin:
-				return {"ok": true, "v": ray.normalized() * high + Vector3.UP * slope * high, "net_y": y}
+					best_y = _tape_y
+					if best_y < margin:
+						break
+			if best_y >= margin:
+				return {"ok": true, "v": ray.normalized() * high + Vector3.UP * slope * high, "net_y": best_y}
 		slope += 0.32 / d
 	return {"ok": false, "reason": "speed_or_tape"}

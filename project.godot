@@ -10,6 +10,7 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 [physics]
 common/physics_ticks_per_second=120
+common/physics_jitter_fix=0.0
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

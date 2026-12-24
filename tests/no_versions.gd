@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script tests/no_versions.gd
 const ROOTS := ["res://src", "res://tests", "res://tools"]
 const FILES := ["res://project.godot", "res://README.md", "res://main.tscn"]
-const TEXT := ["gd", "sh", "command", "mjs", "godot", "tscn", "md", "gdshader", "csv"]
+const TEXT := ["gd", "sh", "command", "mjs", "godot", "tscn", "md", "gdshader", "csv", "py"]
 const SELF := "no_versions.gd"
 
 var found: Array[String] = []

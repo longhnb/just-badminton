@@ -31,6 +31,7 @@ var score: Array = [0, 0]
 var server := 0
 var phase: int = Phase.SERVE
 var shuttle := Vector3.ZERO
+var prev_shuttle := Vector3.ZERO     # where it was one tick ago: the view draws between the two
 var vel := Vector3.ZERO
 var last_hitter := -1
 var rally := 0
@@ -49,6 +50,7 @@ var time := 0.0
 # A press (Command.hit) goes through HitWindow -> Stroke, which picks the contact and the stroke.
 var sim_tick := 0                 # integer sim tick (the unit every hit window is measured in)
 var flight_id := 0            # new id on every toss / commit; stale commands are rejected by id
+var cord_flight := 0          # the last flight whose path the net cord changed
 var wins: Array = []
 var serve_cmd := ""           # intent latched during the toss
 var serve_mod := false
@@ -68,6 +70,10 @@ func _init(points_to_win: int = 21, first_server: int = 0) -> void:
 	server = first_server
 	wins = [HitWindow.new(), HitWindow.new()]
 	reset_serve()
+
+## Assist on (default): wider windows and strokes that are kept in the court and over the net.
+func set_assist(i: int, on: bool) -> void:
+	wins[i].relaxed = on
 
 func lane_x(i: int) -> float:
 	return Court.LANE * ath[i].side * (1.0 if score[i] % 2 == 0 else -1.0)
@@ -93,6 +99,9 @@ func reset_serve() -> void:
 	r.aim = Vector3(r.pos.x, 0, -r.side * 5.0)
 	serve_target_sign = -signf(s.pos.x)
 	shuttle = hand_of(server)
+	prev_shuttle = shuttle       # a jump, not a movement: nothing is drawn gliding here
+	s.prev_pos = s.pos
+	r.prev_pos = r.pos
 	serve_cmd = ""
 	_new_flight("pre_serve")
 	for w in wins:
@@ -113,29 +122,21 @@ func bounds_for(i: int) -> Rect2:
 			return Rect2(x0, 0.7 * Court.K, 2.82, 6.0 * Court.K)
 	return Court.rally_bounds()
 
-func in_reach(i: int) -> bool:
+## Trả về trạng thái tiếp xúc thực tế tại tick hiện tại cho lớp hiển thị (halo).
+func contact_cue(i: int) -> Dictionary:
+	var none := {"reachable": false, "sweet": false, "q": 0.0}
+	if phase == Phase.TOSS:      # a serve is struck on the way down
+		var due := i == server and vel.y < 0.0 and shuttle.y <= Rig.SERVE_MAX_Y
+		return {"reachable": true, "sweet": true, "q": 1.0} if due else none
+	if phase != Phase.RALLY or last_hitter == i or not pending.is_empty():
+		return none
 	var a: Athlete = ath[i]
-	if shuttle.z * a.side < -0.02:
-		return false
-	return shuttle.distance_to(a.shoulder()) <= a.reach_radius()
-
-func can_hit(i: int) -> bool:
-	if phase == Phase.TOSS:
-		return i == server
-	return phase == Phase.RALLY and last_hitter != i
-
-func quality_of(i: int) -> float:
-	var a: Athlete = ath[i]
-	var rel := shuttle - a.pos
-	var err := (shuttle - a.strike_point()).length()
-	var q := 1.0 - 0.5 * smoothstep(0.5, 1.75, err)
-	if -rel.z * a.side < -0.1:
-		q -= 0.2
-	if a.pos.y > 0.25:
-		q -= 0.15 * clampf(absf(a.vel.y) / 4.5, 0.0, 1.0)
-	if Shots.stroke_of(rel, a.side) == "back":
-		q -= 0.06
-	return clampf(q, 0.35, 1.0)
+	var local := Rig.to_local(shuttle, a.side)
+	if local.z <= 0.04:
+		return none
+	var p := Stroke.pose(a.steps, local, 1, true)
+	var reachable: bool = p.error == ""
+	return {"reachable": reachable, "sweet": reachable and p.q >= 0.82, "q": p.q}
 
 func award(w: int, reason: String) -> void:
 	if phase == Phase.POINT or phase == Phase.OVER:
@@ -164,6 +165,7 @@ func tick(c0: Object, c1: Object) -> void:
 	time += DT
 	var cmds := [c0, c1]
 	since_hit += DT
+	prev_shuttle = shuttle
 	_intake(cmds)
 	# serve: the first press tosses, the second one strikes
 	if phase == Phase.SERVE:
@@ -215,16 +217,30 @@ func _play(cmds: Array) -> void:
 	# net
 	if pending.is_empty() and old.z * shuttle.z <= 0.0 and old.z != shuttle.z:
 		var cr := old.lerp(shuttle, old.z / (old.z - shuttle.z))
-		if absf(cr.x) <= POST_X and cr.y < Flight.NET_H:
-			shuttle = cr
-			pending = {"w": 1 - last_hitter, "r": "NET"}
-			vel = Vector3(vel.x * 0.1, minf(vel.y * 0.1, 0.0), -vel.z * 0.1)
-			emit_signal("net_touched", cr)
-			return
+		if absf(cr.x) <= POST_X:
+			if cr.y >= Flight.NET_H - Rig.CORD_BELOW and cr.y <= Flight.NET_H + Rig.CORD_ABOVE and absf(vel.z) > Rig.CORD_PACE:
+				_net_cord(cr)
+				return
+			if cr.y < Flight.NET_H:
+				shuttle = cr
+				pending = {"w": 1 - last_hitter, "r": "NET"}
+				vel = Vector3(vel.x * 0.1, minf(vel.y * 0.1, 0.0), -vel.z * 0.1)
+				emit_signal("net_touched", cr)
+				return
 	if shuttle.y <= 0.0:
 		shuttle = old.lerp(shuttle, old.y / (old.y - shuttle.y))
 		shuttle.y = 0.0
 		_landing()
+
+## The tape takes the pace: the shuttle hops over and drops close behind the net. Play goes on, in the
+## same flight, and it starts clear of the net plane so the next tick cannot catch it again.
+func _net_cord(cr: Vector3) -> void:
+	var toward := signf(vel.z)
+	shuttle = Vector3(cr.x, Flight.NET_H + 0.025, toward * 0.02)
+	vel = Vector3(vel.x * 0.25, 1.35, toward * 1.45)
+	wins[1 - last_hitter].deflected()
+	cord_flight = flight_id
+	emit_signal("net_touched", cr)
 
 func _landing() -> void:
 	landed_at = shuttle
@@ -250,29 +266,30 @@ func _landing() -> void:
 		award(1 - last_hitter, "OWN SIDE")
 
 # ------------------------------------------------------------------ presses and strokes
-## What the reticle shows: the target of the stroke a left click would play right now.
-func plan_shot(i: int, cursor: Vector3) -> Dictionary:
+## What the reticle shows: the target of the stroke a left click would play right now, with Q
+## held or not, at the quality of the body as it stands. With nothing to hit: a clean clear.
+func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
 	var a: Athlete = ath[i]
 	var serving := i == server and (phase == Phase.TOSS or phase == Phase.SERVE)
 	var aimv := Rig.aim_vec(cursor, a.side)
 	var kind := "clear"
+	var q := 1.0
+	var hand := "FH"
+	var label := ""
+	var service_side := 0
+	var local := Rig.to_local(shuttle, a.side)
 	if serving:       # the serve already pressed, else what a left click would play
 		kind = Stroke.choose(serve_cmd if serve_cmd != "" else "safe", serve_mod, {}, false, true)
-	var label := ""
-	var local := Rig.to_local(shuttle, a.side)
-	if not serving and phase == Phase.RALLY and last_hitter != i and local.z > 0.04:
+		service_side = int(signf(a.pos.x * a.side))
+	elif phase == Phase.RALLY and last_hitter != i and local.z > 0.04:
 		var s := Stroke.pose(a.steps, local, 1, true)
 		if s.error == "":
-			var lv := Rig.to_local(vel, a.side)
-			kind = Stroke.choose("safe", false, s, lv.z > 12.0 and lv.y < -1.6, false)
+			q = s.q
+			hand = s.hand
+			kind = Stroke.choose("safe", mod_held, s, wins[i].is_fast(Rig.to_local(vel, a.side)), false)
 			label = Shots.label_of(Rig.game_kind(kind), {"FH": "fore", "BH": "back", "ATH": "head"}[s.hand], s.air)
-	if serving:
-		var at := Stroke.serve_target(kind, aimv, int(signf(a.pos.x * a.side)))
-		return {"kind": kind, "tgt": Rig.to_local(at, a.side), "label": label}
-	var depth: float = float(Stroke.DEPTH[kind]) * Rig.K + aimv.y * 0.78 * Rig.K
-	var x := aimv.x * (Court.HALF_W - 0.1) * 0.9
-	var tgt := Vector3(x * a.side, 0.0, -a.side * clampf(depth, 0.45, Court.HALF_L - 0.13))
-	return {"kind": kind, "tgt": tgt, "label": label}
+	var tgt := Stroke.resolve_target(kind, aimv, q, hand, Stroke.cuts(kind, mod_held), service_side, wins[i].relaxed)
+	return {"kind": kind, "tgt": Rig.to_local(tgt, a.side), "label": label}
 
 # --- telemetry helpers ---------------------------------------------------------------------------
 func _new_flight(kind: String) -> void:
@@ -473,7 +490,6 @@ func _commit_shot(i: int, e: Dictionary, serving: bool) -> void:
 	a.last_kind = kind
 	a.last_quality = pose.q
 	a.last_stroke = stroke
-	a.last_label = Shots.label_of(kind, stroke, pose.air)
 	serve_active = serving
 	phase = Phase.RALLY
 	last_hitter = i

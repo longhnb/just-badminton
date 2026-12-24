@@ -3,6 +3,7 @@ extends Node3D
 ## rate and wires the view modules together. Rules live in match_sim.gd, looks in the *_view /
 ## hud / arena modules, so this file is orchestration only.
 const Match = preload("res://src/match_sim.gd")
+const Flight = preload("res://src/flight.gd")
 const AI = preload("res://src/ai.gd")
 const Command = preload("res://src/command.gd")
 const Athlete = preload("res://src/athlete.gd")
@@ -25,6 +26,15 @@ enum State { MENU, PLAY, PAUSE }
 
 const SLOWMO_SCALE := 0.32
 const SLOWMO_SECONDS := 1.05
+# hitstop: the sim holds still on a heavy contact (no tick, pulses stay latched, time scale untouched)
+const HITSTOP_HEAVY := 0.032     # a well-timed smash, or a net kill
+const HITSTOP_LIGHT := 0.016     # a half smash or drive that leaves the racket fast
+const HITSTOP_SMASH_Q := 0.78
+const HITSTOP_FAST := 26.0       # m/s
+const SWEET_Q := 0.85            # contact quality that rings, and below DULL_Q one that knocks
+const DULL_Q := 0.60
+const SQUEAK_GAP := 0.28         # seconds of match time between shoe squeaks
+const CHEER_RALLY := 10
 const PRESS_LOG := "user://press_log.csv"
 const HEADLESS_PRESS_LOG := "user://press_log_headless.csv"      # tests and CI: nobody is playing
 const QUIPS_WIN := ["nice one", "ugh", "wow ok", "good shot"]
@@ -46,6 +56,7 @@ var cmd := Command.new()
 var level := "medium"
 var points := 11
 var venue := "gym"
+var assist := true          # yours only; the CPU always plays assisted
 
 var cam := CameraRig.new()
 var hud := Hud.new()
@@ -74,6 +85,11 @@ var tab_held := false
 var dust_t := 0.0
 var phase_prev := -1
 var slow_left := 0.0
+var hitstop_left := 0.0
+var dive_heading := Vector2.ZERO # keys held with a dive asked for during a hitstop
+var step_was := ""               # footwork phase and missed swings on the last tick: sounds start on the change
+var missed_was := [false, false]
+var squeak_ready := 0.0
 var spot_world := Vector3.ZERO
 
 # dev harness: --demo --level= --points= --venue= --cam=x,y,z,lx,ly,lz,fov --shots=t1,t2 --out=dir
@@ -90,6 +106,7 @@ func _ready() -> void:
 	level = prefs.level
 	points = prefs.points
 	venue = prefs.venue
+	assist = prefs.assist
 	practice = OS.get_environment("PRACTICE") == "1"
 	if OS.has_feature("web"):
 		practice = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('practice')")) == "1"
@@ -131,7 +148,8 @@ func _ready() -> void:
 	hud.level_selected.connect(func(l: String): level = l; _save_prefs())
 	hud.points_selected.connect(func(p: int): points = p; _save_prefs())
 	hud.venue_selected.connect(func(v: String): set_venue(v); _save_prefs())
-	hud.setup(level, points, venue)
+	hud.assist_selected.connect(func(on: bool): assist = on; _save_prefs())
+	hud.setup(level, points, venue, assist)
 	sfx = Sfx.build()
 	for i in 8:
 		var p := AudioStreamPlayer.new()
@@ -209,7 +227,7 @@ func _on_press_outcome(player: int, code: String, info: Dictionary) -> void:
 
 func _save_prefs() -> void:
 	if not demo:
-		Settings.save_prefs(level, points, venue)
+		Settings.save_prefs(level, points, venue, assist)
 
 # ------------------------------------------------------------------ world
 func _build_world() -> void:
@@ -280,6 +298,7 @@ func new_match(reason := "direct", next_state := -1) -> void:
 	binder = InputAdapter.new(cmd)
 	binder.q_held = Input.is_key_pressed(KEY_Q)
 	m.is_human = [not demo, false]
+	m.set_assist(0, assist or demo)      # the demo's player 0 is a bot
 	m.press_outcome.connect(_on_press_outcome)
 	if echo != null:
 		echo.clear_state()
@@ -289,7 +308,12 @@ func new_match(reason := "direct", next_state := -1) -> void:
 	m.landed.connect(_on_landed)
 	m.net_touched.connect(func(_at): play("net"); cam.kick(0.05))
 	m.finished.connect(_on_finished)
-	shuttle_view.clear_trail()
+	shuttle_view.reset_effects()
+	hitstop_left = 0.0
+	dive_heading = Vector2.ZERO
+	step_was = ""
+	missed_was = [false, false]
+	squeak_ready = 0.0
 	cam.snap_to(m)
 	phase_prev = -1
 	_end_slowmo()
@@ -359,35 +383,78 @@ func play(name: String, pitch := 1.0, vol := 0.0) -> void:
 	p.volume_db = vol
 	p.play()
 
-func _on_hit(i: int, kind: String, _speed: float, q: float, at: Vector3) -> void:
+func _on_hit(i: int, kind: String, speed: float, q: float, at: Vector3) -> void:
+	var stop := _hitstop_for(kind, speed, q)
+	if stop > 0.0:
+		hitstop_left = stop
+		shuttle_view.impact_squash(stop / HITSTOP_HEAVY)
 	match kind:
 		"smash", "slice":
-			play("smash", 0.9 + 0.2 * q)
+			play("smash", 0.8 + 0.35 * q, lerpf(-5.0, 0.0, q))
 			cam.kick(0.18 * q, 7.0 * q)
 		"kill", "half_smash":
-			play("hit", 1.2)
+			_play_contact(kind, q, "hit", 1.2)
 			cam.kick(0.06)
 		"drive", "push":
-			play("hit", 1.15)
+			_play_contact(kind, q, "hit", 1.15)
 			cam.kick(0.05)
 		"clear", "lift", "serve_long":
-			play("hit", 0.95 + 0.2 * q)
+			_play_contact(kind, q, "hit", 0.95 + 0.2 * q)
 		_:
-			play("hit_soft", 0.9 + 0.2 * q, -3.0)
+			_play_contact(kind, q, "hit_soft", 0.9 + 0.2 * q, -3.0)
 	fx.burst(at, Color.WHITE if q < 0.85 else Color("7fe8ff"), 0.5 + 0.5 * q)
+	# only the stand-out strokes fly in the world; stroke names are in the practice box
 	if kind == "smash" and q > 0.8:
-		fx.label(at + Vector3(0, 0.5, 0), "SMASH!", Color("ffec5c"))
+		_shout(i, at, "SMASH!", Color("ffec5c"))
 	elif i == 0 and q > 0.93 and m.rally > 0:
-		fx.label(at + Vector3(0, 0.5, 0), "NICE!", Color("7fe8ff"))
-	elif i == 0 and m.rally > 0 and kind not in ["serve_short", "serve_long"]:
-		fx.label(at + Vector3(0, 0.5, 0), m.ath[0].last_label, Color.WHITE if q > 0.6 else Color("ffb4a8"))
+		_shout(i, at, "NICE!", Color("7fe8ff"))
 	if m.rally in [8, 14, 20] and i == 1:
 		hud.chat("cpu", "what a rally!", Color("ff8fd6"))
+
+## `clean` is the stroke's own sound. A mishit knocks on any stroke; only a full swing
+## (clear, lift, drive) has a sweet-spot ping.
+func _play_contact(kind: String, q: float, clean: String, pitch: float, vol := 0.0) -> void:
+	var sound := clean
+	if q >= SWEET_Q and kind in ["clear", "lift", "drive"]:
+		sound = "hit_sweet"
+	elif q < DULL_Q:
+		sound = "hit_dull"
+	play(sound, pitch, vol)
+
+## Sounds read off the athletes after a tick: the hard stop of your shoes, a swing that met nothing.
+func _footwork_and_miss_sounds() -> void:
+	var step: String = m.ath[0].steps.phase
+	if step == "plant" and step_was != "plant" and m.time >= squeak_ready:
+		play("squeak", 1.0, -10.0)
+		squeak_ready = m.time + SQUEAK_GAP
+	step_was = step
+	for i in 2:
+		var a: Athlete = m.ath[i]
+		# the forward stroke has run its course and the cork was never struck
+		var missed := a.swinging and not a.swing_hit and a.swing_t >= Athlete.SWING_FWD - 1e-6
+		if missed and not missed_was[i]:
+			play("whiff", 1.0, -6.0)
+		missed_was[i] = missed
+
+static func _hitstop_for(kind: String, speed: float, q: float) -> float:
+	if kind == "kill" or (kind == "smash" and q >= HITSTOP_SMASH_Q):
+		return HITSTOP_HEAVY
+	if (kind == "half_smash" or kind == "drive") and speed > HITSTOP_FAST:
+		return HITSTOP_LIGHT
+	return 0.0
+
+## Above the hitter's head and off to the racket side, so it never covers the character.
+func _shout(i: int, at: Vector3, text: String, col: Color) -> void:
+	var body: Vector3 = m.ath[i].pos
+	var side := 1.0 if at.x >= body.x else -1.0
+	fx.label(body + Vector3(side * 0.9, 2.4, 0.0), text, col)
 
 func _on_scored(w: int, reason: String) -> void:
 	hud.call_out(_call_text(reason) + "!", Color("ff2fb4") if w == 0 else Color("7a5cff"))
 	hud.show_points(m.score[0], m.score[1], w)
 	play("point" if w == 0 else "lose")
+	if m.rally >= CHEER_RALLY or (m.last_hitter == w and m.ath[w].last_kind in ["smash", "kill"]):
+		play("crowd_cheer", 1.0, -9.0)
 	if randf() < 0.45:
 		hud.chat("cpu", (QUIPS_WIN if w == 0 else QUIPS_LOSE).pick_random(), Color("ff8fd6"))
 	var decisive: bool = m.score[w] >= m.target_score - 1 and m.score[w] - m.score[1 - w] >= 1
@@ -481,7 +548,13 @@ func _input(e: InputEvent) -> void:
 		return
 	# every action is ONE pulse on the press edge (releases and key repeat do nothing), and the
 	# Command and the key lights come from the same adapter call, so they cannot disagree
+	var waiting := [cmd.hit, cmd.hit_src, cmd.hit_mod]
 	var lights := binder.feed(e)
+	# in a freeze the first press stands, as it would have had the sim taken it at once
+	if hitstop_left > 0.0 and waiting[0] != "":
+		cmd.hit = waiting[0]
+		cmd.hit_src = waiting[1]
+		cmd.hit_mod = waiting[2]
 	if echo != null:
 		for l: Array in lights:
 			echo.observe(l[0], l[1], l[2])
@@ -495,11 +568,11 @@ func _notification(what: int) -> void:
 		if state == State.PLAY and not demo:
 			_pause()
 
-func _poll_keys() -> void:
+func _keys_heading() -> Vector2:
 	var mv := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
-	cmd.move = mv.limit_length(1.0)
+	return mv.limit_length(1.0)
 
 func aim_from_mouse() -> Vector3:
 	var o := cam.project_ray_origin(mouse_pos)
@@ -521,11 +594,20 @@ func _physics_process(_dt: float) -> void:
 	_watch_score()
 	if state != State.PLAY:
 		return
+	if hitstop_left > 0.0:
+		# nobody thinks or moves, and presses made now are read by the next tick
+		hitstop_left -= Flight.DT
+		if cmd.dive and dive_heading == Vector2.ZERO:
+			dive_heading = _keys_heading()      # the direction may be let go before that tick
+		return
 	var c0: Command = cmd
 	if demo:
 		c0 = demo_ai.think(m)
 	else:
-		_poll_keys()
+		cmd.move = _keys_heading()
+		if cmd.dive and dive_heading != Vector2.ZERO:
+			cmd.move = dive_heading
+		dive_heading = Vector2.ZERO
 		if mouse_dirty or not aim_ready:
 			# the aim only follows the POINTER; a moving camera never drags the target with it
 			cmd.aim = aim_from_mouse()
@@ -541,6 +623,7 @@ func _physics_process(_dt: float) -> void:
 		play("jump", 1.0, -4.0)
 	elif not before and a0.grounded:
 		play("land", 1.0, -8.0)
+	_footwork_and_miss_sounds()
 	if m.phase != phase_prev:
 		if m.phase == Match.Phase.SERVE:
 			_announce_pressure()
@@ -551,15 +634,22 @@ func _process(dt: float) -> void:
 	m.frame_ms = real_dt * 1000.0
 	_sync_echo()
 	_update_slowmo(real_dt)
-	for i in 2:
-		chars[i].update(m.ath[i], m.shuttle, dt)
 	var playing := state == State.PLAY
-	shuttle_view.update(m, cam, dt, playing)
-	markers.update(m, dt, playing or state == State.PAUSE)
-	_dust(dt)
-	cam.follow(m, dt)
+	# the picture is between the last two physics ticks; with the sim stopped it is the current one
+	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if playing else 1.0
+	if playing and hitstop_left > 0.0:
+		alpha = 0.0      # hold on the contact point instead of replaying the last tick over and over
+	var shuttle_at: Vector3 = m.prev_shuttle.lerp(m.shuttle, alpha)
+	var at: Array[Vector3] = []
+	for i in 2:
+		at.append(m.ath[i].prev_pos.lerp(m.ath[i].pos, alpha))
+		chars[i].update(m.ath[i], shuttle_at, dt, at[i])
+	shuttle_view.update(m, cam, dt, playing, shuttle_at)
+	markers.update(m, dt, playing or state == State.PAUSE, binder != null and binder.q_held, at[0])
+	_dust(dt, at[0])
+	cam.follow(m, dt, at[0], shuttle_at)
 	fx.tick(dt, cam.global_position)
-	hud.refresh(m, cam)
+	hud.refresh(m, cam, shuttle_at)
 	var hud_wrong: bool = hud.score_mismatch(m)
 	if hud_wrong and not hud_was_wrong:
 		reset_log.write("hud_mismatch", _log_info(_snapshot()))
@@ -568,12 +658,12 @@ func _process(dt: float) -> void:
 		hud.set_tab(true, m)
 	_demo_tick()
 
-func _dust(dt: float) -> void:
+func _dust(dt: float, at: Vector3) -> void:
 	dust_t -= dt
 	var a: Athlete = m.ath[0]
 	if state == State.PLAY and dust_t <= 0.0 and a.grounded and Vector2(a.vel.x, a.vel.z).length() > 4.2:
 		dust_t = 0.07
-		fx.puff(a.pos)
+		fx.puff(at)
 
 # ------------------------------------------------------------------ capture harness
 func _demo_tick() -> void:
