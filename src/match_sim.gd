@@ -71,9 +71,6 @@ func _init(points_to_win: int = 21, first_server: int = 0) -> void:
 	wins = [HitWindow.new(), HitWindow.new()]
 	reset_serve()
 
-## Assist on (default): wider windows and strokes that are kept in the court and over the net.
-func set_assist(i: int, on: bool) -> void:
-	wins[i].relaxed = on
 
 func lane_x(i: int) -> float:
 	return Court.LANE * ath[i].side * (1.0 if score[i] % 2 == 0 else -1.0)
@@ -288,7 +285,7 @@ func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
 			hand = s.hand
 			kind = Stroke.choose("safe", mod_held, s, wins[i].is_fast(Rig.to_local(vel, a.side)), false)
 			label = Shots.label_of(Rig.game_kind(kind), {"FH": "fore", "BH": "back", "ATH": "head"}[s.hand], s.air)
-	var tgt := Stroke.resolve_target(kind, aimv, q, hand, Stroke.cuts(kind, mod_held), service_side, wins[i].relaxed)
+	var tgt := Stroke.resolve_target(kind, aimv, q, hand, Stroke.cuts(kind, mod_held), service_side)
 	return {"kind": kind, "tgt": Rig.to_local(tgt, a.side), "label": label}
 
 # --- telemetry helpers ---------------------------------------------------------------------------
@@ -301,7 +298,7 @@ func _new_flight(kind: String) -> void:
 func _log_event(event: String, i: int, extra: Dictionary) -> Dictionary:
 	var a: Athlete = ath[i]
 	var row := {"event": event, "match_id": match_id, "flight_id": flight_id, "press_id": "", "actor": "human" if is_human[i] else "bot",
-		"player": i, "tick": sim_tick, "assist": wins[i].relaxed, "incoming": flight_kind, "frame_ms": frame_ms}
+		"player": i, "tick": sim_tick, "incoming": flight_kind, "frame_ms": frame_ms}
 	Telemetry.put(row, "foot", Rig.to_local(a.pos, a.side))
 	Telemetry.put(row, "cork", Rig.to_local(shuttle, a.side))
 	row.merge(extra, true)

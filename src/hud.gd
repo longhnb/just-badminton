@@ -10,7 +10,6 @@ signal menu_pressed
 signal level_selected(level: String)
 signal points_selected(points: int)
 signal venue_selected(venue: String)
-signal assist_selected(on: bool)
 
 enum Mode { MENU, PLAY, PAUSE, END }
 
@@ -73,7 +72,6 @@ var _end_stats: Label
 var _level_btns := {}
 var _points_btns := {}
 var _venue_btns := {}
-var _assist_btns := {}
 var _call_tw: Tween
 var _pop_tw: Tween
 var _pop_until := 0.0
@@ -223,17 +221,9 @@ func _build_menu() -> void:
 		_venue_btns[k] = b3
 		_menu.add_child(b3)
 		x += 140.0
-	K.label(_menu, "ASSIST", Rect2(300, 376, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	x = 300.0
-	for on: bool in [true, false]:
-		var b4 := K.button("ON" if on else "OFF", Rect2(x, 400, 130, 40), func(): assist_selected.emit(on); K.mark_selected(_assist_btns, on), 18)
-		_assist_btns[on] = b4
-		_menu.add_child(b4)
-		x += 140.0
-	K.label(_menu, "off: a poor contact can send a risky shot out or into the net", Rect2(584, 400, 500, 40), 14, Color("c9cde0"), K.INK, 0, 700).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth (the pink ring shows where): with assist on the shot always lands in the court\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
-	K.label(_menu, help, Rect2(0, 450, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
+	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
+	K.label(_menu, help, Rect2(0, 405, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
 	add_child(_end)
@@ -248,11 +238,10 @@ func _build_end() -> void:
 	_end.add_child(K.button("MENU", Rect2(560, 530, 160, 44), func(): menu_pressed.emit(), 18))
 
 # ---------------------------------------------------------------- public API
-func setup(level: String, points: int, venue: String, assist := true) -> void:
+func setup(level: String, points: int, venue: String) -> void:
 	K.mark_selected(_level_btns, level)
 	K.mark_selected(_points_btns, points)
 	K.mark_selected(_venue_btns, venue)
-	K.mark_selected(_assist_btns, assist)
 
 func select_venue(venue: String) -> void:
 	K.mark_selected(_venue_btns, venue)

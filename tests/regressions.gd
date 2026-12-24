@@ -69,9 +69,7 @@ func _run() -> void:
 	cpu_reads_your_depth()
 	cpu_does_not_hit_one_corner_four_times()
 	cpu_may_reuse_a_corner_you_left_open()
-	assist_persists_in_settings()
-	assist_off_can_hit_out()
-	assist_off_tight_net_shots_can_clip()
+	old_settings_with_extra_keys_still_loads()
 	net_cord_rolls_over_and_continues()
 	cpu_plays_a_net_cord()
 	await game_scene()
@@ -872,124 +870,24 @@ func cpu_may_reuse_a_corner_you_left_open() -> void:
 	var away: float = right.call(Vector3(-2.5, 0.0, 1.0))
 	check(away > 0.9, "away from all of them, the corner may be used again %.2f" % away)
 
-# ---------------------------------------------------------------- assist off and the net cord
-func assist_persists_in_settings() -> void:
+# ---------------------------------------------------------------- settings compatibility and the net cord
+## A settings.cfg left over from an older build (with removed keys) still loads the current choices.
+func old_settings_with_extra_keys_still_loads() -> void:
 	var had := FileAccess.file_exists(Settings.PATH)
 	var before := FileAccess.get_file_as_string(Settings.PATH) if had else ""
-	DirAccess.remove_absolute(Settings.PATH)
-	check(Settings.load_prefs().get("assist") == true, "assist is on when nothing was ever saved")
-	for on: bool in [false, true]:
-		Settings.save_prefs("hard", 21, "arena", on)
-		var got := Settings.load_prefs()
-		check(got.get("assist") == on and got.level == "hard" and got.points == 21 and got.venue == "arena",
-			"assist %s is read back with the other choices %s" % [on, str(got)])
-	for junk: Variant in ["false", 0, 1.5]:
-		var cf := ConfigFile.new()
-		cf.set_value("menu", "assist", junk)
-		cf.save(Settings.PATH)
-		check(Settings.load_prefs().get("assist") == true, "a corrupted assist value (%s) falls back to on" % str(junk))
+	var cf := ConfigFile.new()
+	cf.set_value("menu", "level", "hard")
+	cf.set_value("menu", "points", 21)
+	cf.set_value("menu", "venue", "arena")
+	cf.set_value("menu", "legacy_toggle", false)
+	cf.save(Settings.PATH)
+	var got := Settings.load_prefs()
+	check(got.level == "hard" and got.points == 21 and got.venue == "arena" and got.size() == 3,
+		"old settings file with extra keys still loads cleanly %s" % str(got))
 	if had:
 		FileAccess.open(Settings.PATH, FileAccess.WRITE).store_string(before)
 	else:
 		DirAccess.remove_absolute(Settings.PATH)
-
-## Player 0, just off a hard stop, clears a floating shuttle at `cursor`; played to the floor.
-func off_balance_clear(assist: bool, cursor: Vector3, tired: int) -> Match:
-	var m := receiving()
-	m.wins[0].relaxed = assist
-	var a: Athlete = m.ath[0]
-	a.steps.tired = tired
-	m.shuttle = a.steps.feet + Vector3(0.17, 2.2, -0.42)
-	m.vel = Vector3(0.0, -1.0, 0.0)
-	var g := {"m": m, "cmds": [Command.new(), Command.new()]}
-	press(g, 0, cursor)
-	for n in 900:
-		if m.phase != Match.Phase.RALLY:
-			break
-		ticks(g, 1)
-	return m
-
-func assist_off_can_hit_out() -> void:
-	var wide := Vector3(Court.HALF_W + 1.0, 0.0, -5.0)
-	var long := Vector3(0.0, 0.0, -Court.HALF_L - 1.0)
-	for cursor: Vector3 in [wide, -wide + Vector3(0, 0, -10.0), long]:
-		var off := off_balance_clear(false, cursor, 60)
-		var at: Vector3 = off.landed_at
-		var out := absf(at.x) > Court.HALF_W or -at.z > Court.HALF_L
-		check(out and off.message == "OUT" and off.score == [0, 1], "assist off, off balance, cursor %s: lands %s and is %s" % [str(cursor), str(at.snapped(Vector3.ONE * 0.01)), off.message])
-		var press_rows: Array = off.log_rows.filter(func(r): return r.event == "press" and r.player == 0)
-		check(press_rows.size() == 1 and press_rows[0].assist == false and press_rows[0].q < 0.72, "setup: an off-balance stroke, logged as assist off %s" % str(press_rows))
-		var on := off_balance_clear(true, cursor, 60)
-		check(on.message == "IN" and on.score == [1, 0], "assist on, same ball and cursor %s: stays in (%s)" % [str(cursor), on.message])
-		var steady := off_balance_clear(false, cursor, 0)
-		check(steady.message == "IN", "assist off but balanced, cursor %s: stays in (%s)" % [str(cursor), steady.message])
-
-	# the decision itself: only a risky line, only off balance, only strokes that can cross it
-	for kind: String in ["clear", "lift", "drive", "drop", "net", "block", "push", "smash", "jump_smash", "half", "kill"]:
-		var side := Stroke.resolve_target(kind, Vector2(-1.0, 0.0), 0.5, "FH", false, 0, false)
-		check(side.x < -Court.HALF_W, "assist off: a %s at the side line can go wide (x %.2f)" % [kind, side.x])
-	for kind: String in ["clear", "lift", "drive"]:
-		var deep := Stroke.resolve_target(kind, Vector2(0.0, 1.0), 0.45, "BH", false, 0, false)
-		check(-deep.z > Court.HALF_L, "assist off: a %s at the back line can go long (%.2f m)" % [kind, -deep.z])
-	for kind: String in ["drop", "net", "block", "push", "smash"]:
-		var aim := Vector2(0.0, 1.0)
-		check(Stroke.resolve_target(kind, aim, 0.45, "FH", false, 0, false) == Stroke.resolve_target(kind, aim, 0.45, "FH", false),
-			"assist off leaves the depth of a %s alone" % kind)
-	for case: Array in [[Vector2(1.0, 1.0), 0.72], [Vector2(-1.0, 1.0), 0.9], [Vector2(0.84, 0.84), 0.4], [Vector2(-0.5, 0.2), 0.3]]:
-		for kind: String in ["clear", "drive", "drop", "smash"]:
-			check(Stroke.resolve_target(kind, case[0], case[1], "BH", false, 0, false) == Stroke.resolve_target(kind, case[0], case[1], "BH", false),
-				"assist off changes nothing for a %s aimed %s at quality %.2f" % [kind, str(case[0]), case[1]])
-
-	# the reticle warns: it is the same function
-	var m := receiving()
-	m.wins[0].relaxed = false
-	m.ath[0].steps.balance = 0.5
-	m.shuttle = m.ath[0].steps.feet + Vector3(0.17, 2.0, -0.42)
-	var ring: Vector3 = m.plan_shot(0, wide).tgt
-	check(ring.x > Court.HALF_W, "assist off: the ring goes outside the line too (x %.2f)" % ring.x)
-
-## A stroke as the hit window would hand it over, and the height at which it then crosses the net.
-func net_stroke(p: Vector3, cmd: String, q: float, assist: bool, aim := Vector2.ZERO) -> Dictionary:
-	var pose := {"point": p, "q": q, "hand": "FH", "high": p.y >= 1.86, "air": false, "front": 0.42, "height": p.y, "low": p.y < 1.02, "radius": 0.9}
-	var shot := Stroke.launch(pose, cmd, false, aim, false, 0, assist)
-	if not shot.ok:
-		return shot
-	var at := p
-	var v: Vector3 = shot.v
-	for n in 600:
-		var old := at
-		v = Flight.advance(v)
-		at += v * DT
-		if old.z * at.z <= 0.0 and old.z != at.z:
-			shot["over"] = lerpf(old.y, at.y, old.z / (old.z - at.z))
-			break
-	return shot
-
-func assist_off_tight_net_shots_can_clip() -> void:
-	for case: Array in [[Vector3(0.2, 1.0, 0.8), "soft", "net"], [Vector3(0.2, 2.0, 1.5), "safe", "kill"]]:
-		var p: Vector3 = case[0]
-		var on := net_stroke(p, case[1], 0.35, true)
-		var off := net_stroke(p, case[1], 0.35, false)
-		check(on.ok and on.kind == case[2] and on.over > Flight.NET_H + 0.015, "setup: assisted, the %s clears the tape %s" % [case[2], str(on.get("over", on))])
-		check(off.ok and off.kind == case[2] and off.over < Flight.NET_H + 0.015, "assist off, badly off balance: the %s meets the tape (%s)" % [case[2], str(off.get("over", off))])
-		var steady_on := net_stroke(p, case[1], 0.65, true)
-		var steady_off := net_stroke(p, case[1], 0.65, false)
-		check(steady_on.v == steady_off.v, "assist off, quality 0.65: the %s is the assisted one" % case[2])
-	var assisted_lifts := 0
-	var forced_lifts := 0
-	for zi in 4:
-		for yi in 6:
-			for x: float in [-2.5, 0.0, 2.5]:
-				for aim: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1)]:
-					var p := Vector3(x, 0.2 + yi * 0.2, 0.08 + zi * 0.27)
-					var on := net_stroke(p, "soft", 0.6, true, aim)
-					if not (on.ok and on.wanted == "net" and on.kind == "lift"):
-						continue
-					var off := net_stroke(p, "soft", 0.6, false, aim)
-					assisted_lifts += 1
-					forced_lifts += int(off.ok and off.kind == "lift")
-	check(assisted_lifts > 0, "setup: assisted, some tight net strokes become lifts (%d)" % assisted_lifts)
-	check(forced_lifts == 0, "assist off: a tight net stroke is never turned into a lift (%d were)" % forced_lifts)
 
 ## Player `hitter`'s shuttle about to cross the net at height `y`, `speed` m/s towards the other side.
 func at_the_tape(hitter: int, y: float, speed: float) -> Match:
@@ -1044,6 +942,18 @@ func net_cord_rolls_over_and_continues() -> void:
 	press(g, 1, Vector3(0, 0, 5), "soft")
 	check(m.pending.is_empty() and m.wins[1].command == "soft", "the cord does not swallow a waiting press (%s)" % m.wins[1].command)
 
+## Fast velocity from `p` (z > 0) aimed to cross the net tape at height `tape_y`.
+func tape_shot(p: Vector3, tape_y: float, u := 12.0) -> Vector3:
+	var lo := -2.0
+	var hi := 2.0
+	for _i in 18:
+		var mid := (lo + hi) * 0.5
+		if Solver.plane(p.y, u, mid, p.z) < tape_y:
+			lo = mid
+		else:
+			hi = mid
+	return Vector3(0.0, u * (lo + hi) * 0.5, -u)
+
 ## The CPU has already pressed for the path it saw. After the tape changes it, that press is spent:
 ## it gets one more, for the shuttle that is really coming.
 func cpu_plays_a_net_cord() -> void:
@@ -1053,17 +963,12 @@ func cpu_plays_a_net_cord() -> void:
 	var returned := 0
 	for x: float in [-0.8, 0.0, 0.8]:
 		for y: float in [1.9, 2.2]:
-			for z: float in [0.6, 1.4, 1.8]:
+			for z: float in [1.8, 2.6, 3.4]:
 				var p := Vector3(x, y, z)
-				var shot := net_stroke(p, "safe", 0.5, false, Vector2(0.0, -0.5))
-				var over: float = shot.get("over", 0.0)
-				if shot.get("kind", "") != "kill" or over < Flight.NET_H - 0.03 or over > Flight.NET_H + 0.01:
-					continue
 				var m := receiving()
-				m.wins[0].relaxed = false
 				m.last_hitter = 0
 				m.shuttle = p
-				m.vel = shot.v
+				m.vel = tape_shot(p, Flight.NET_H - 0.01)
 				m.since_hit = 0.0
 				m.wins[1].incoming(m.flight_id, true)
 				m.ath[0].pos = Vector3(x, 0, z + 0.4)
@@ -1087,7 +992,7 @@ func cpu_plays_a_net_cord() -> void:
 				early += before
 				spent += int(after != 1)
 				returned += int(m.last_hitter == 1)
-	check(cords >= 4 and early > 0, "setup: net cords off a thin kill, some after the CPU had pressed (%d, %d)" % [cords, early])
+	check(cords >= 4 and early > 0, "setup: net cords off a fast shot, some after the CPU had pressed (%d, %d)" % [cords, early])
 	check(spent == 0, "the CPU presses once for the new path after every cord (%d of %d did not)" % [spent, cords])
 	check(returned > 0, "and plays some of them (%d of %d)" % [returned, cords])
 
@@ -1190,7 +1095,6 @@ func game_scene() -> void:
 	await pause_screen_offers_restart_and_menu(g)
 	only_the_big_shots_fly_text(g)
 	new_match_snaps_the_camera(g)
-	await menu_sets_assist(g)
 	await hitstop_is_for_the_heavy_hits(g)
 	await hitstop_never_eats_a_press(g)
 	contact_sound_follows_the_quality(g)
@@ -1304,24 +1208,6 @@ func pause_screen_offers_restart_and_menu(g: Node) -> void:
 	await click(menu)
 	check(g.state == g.State.MENU and g.hud.mode == g.hud.Mode.MENU, "MENU on the pause screen goes to the menu")
 
-## The menu choice reaches the match: yours only, saved, and kept by PLAY AGAIN.
-func menu_sets_assist(g: Node) -> void:
-	for on: bool in [false, true]:
-		g.show_menu("test")
-		await frames(5)
-		await click(Vector2(365 if on else 505, 420))
-		check(Settings.load_prefs().get("assist") == on, "clicking ASSIST %s on the menu saves it" % ("ON" if on else "OFF"))
-		g.start_play("test")
-		check(g.m.wins[0].relaxed == on and g.m.wins[1].relaxed, "the match has your assist %s and the CPU's on" % on)
-		g.start_play("test")
-		check(g.m.wins[0].relaxed == on, "PLAY AGAIN keeps assist %s" % on)
-	g.assist = false
-	g.demo = true
-	g.new_match("test")
-	check(g.m.wins[0].relaxed, "the demo's player 0 is a bot: it plays assisted whatever was saved")
-	g.demo = false
-	g.assist = true
-	g.new_match("test")
 
 ## Only SMASH! and NICE! float in the world, clear of the hitter's head. Stroke names stay in the
 ## practice box.

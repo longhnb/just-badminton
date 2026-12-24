@@ -6,7 +6,7 @@ const Solver = preload("res://src/solver.gd")
 const M = preload("res://src/steps.gd")
 const R = preload("res://src/rig.gd")
 var window := R.WINDOW
-var window_assist := R.WINDOW_ASSIST
+var window_attack := R.WINDOW_ATTACK
 var lock_ticks := R.LOCK
 var hand := 1
 var guard := -1
@@ -21,7 +21,6 @@ var incoming_attack := false
 var last_error := ""
 var locked_aim := Vector2.ZERO
 var locked_at := -1
-var relaxed := true          # assist: wider window after an attack, looser contact tolerance, safe strokes
 
 ## Call once for each NEW incoming flight, never per input.
 func incoming(id: int, attack: bool) -> void:
@@ -59,7 +58,7 @@ func press(t: int, id: int, cmd: String, mod := false) -> bool:
 	if command == "":
 		last_error = ""
 		pressed = t
-		deadline = t + (maxi(window, window_assist) if incoming_attack and relaxed else window)
+		deadline = t + (maxi(window, window_attack) if incoming_attack else window)
 	command = cmd
 	modifier = mod
 	return true
@@ -141,12 +140,11 @@ func tick(t: int, id: int, m: M, stick: Vector2, p: Vector3, v: Vector3, aim: Ve
 	var s := S.pose(m, p, hand, t - pressed >= 9)
 	if s.error != "":
 		return done(s.error)
-	var tol := R.TOL_EASY if relaxed else R.TOL_NORMAL
-	if plan.pose.point.distance_to(p) > tol:
+	if plan.pose.point.distance_to(p) > R.TOL:
 		return done("trajectory_changed")
 	var prep := clampf(float(t - pressed) / (3.0 if plan.fast else 8.0), 0.0, 1.0)
 	s.q = clampf(s.q - (1.0 - prep) * 0.14, 0.3, 1.0)
-	var shot := S.launch(s, command, modifier, locked_aim, plan.fast, service_side, relaxed)
+	var shot := S.launch(s, command, modifier, locked_aim, plan.fast, service_side)
 	if not shot.ok:
 		return done(shot.reason)
 	shot["reach_error"] = plan.pose.point.distance_to(p)

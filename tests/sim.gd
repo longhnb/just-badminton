@@ -206,7 +206,7 @@ func test_telemetry() -> void:
 	var presses := rows.filter(func(x): return x.event == "press" and x.status == "hit")
 	check(presses.size() >= 1 and presses[0].kind == "block", "a hit writes a press row with status hit")
 	var csv := Telemetry.to_csv(rows)
-	check(csv.begins_with("event,match_id,flight_id,press_id,actor,player,tick,binding,cmd,modifier,assist,status,reason,"), "csv header")
+	check(csv.begins_with("event,match_id,flight_id,press_id,actor,player,tick,binding,cmd,modifier,status,reason,"), "csv header")
 	var late := defend(3, "soft")          # too early for the window: it must be explained
 	if not late.hit:
 		var why := ""

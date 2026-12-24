@@ -33,16 +33,9 @@ const SERVE_MAX_Y := 1.15
 
 # --- timing (ticks at 120 Hz)
 const WINDOW := 24               # 200 ms
-const WINDOW_ASSIST := 39        # 325 ms after an attack
+const WINDOW_ATTACK := 39        # 325 ms after an attack
 const LOCK := 4                  # ~33 ms
-const TOL_EASY := 0.115
-const TOL_NORMAL := 0.075
-
-# --- assist off: what a poor contact can cost (q = contact quality, aim in [-1, 1])
-const RISK_AIM := 0.85           # aiming closer to a side or back line than this ...
-const RISK_LINE_Q := 0.72        # ... below this quality can miss the court
-const RISK_NET_Q := 0.65         # below this a net shot or kill is never turned into a lift
-const TAPE_SAG := 0.5            # and loses this many metres of net clearance per point of quality under it
+const TOL := 0.115
 
 # --- net cord: a shuttle meeting the tape this close, with this much pace, rolls over
 const CORD_BELOW := 0.035        # m under the top of the net

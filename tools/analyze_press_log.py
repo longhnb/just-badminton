@@ -87,8 +87,7 @@ def report(rows):
     if not total:
         return
     matches = len({(r.get("session", ""), r.get("match_id", "")) for r in presses})
-    assist = collections.Counter(r.get("assist", "") for r in presses)
-    print("Số trận: %d   (assist ON: %d lần bấm, OFF: %d)" % (matches, assist["true"], assist["false"]))
+    print("Số trận: %d" % matches)
     print()
     table("Kết quả (% số lần bấm)", collections.Counter(r["status"] for r in presses), STATUSES, total)
     for status in ["rejected", "cancelled"]:

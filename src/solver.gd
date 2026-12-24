@@ -60,8 +60,7 @@ const PROFILE := {
 	"half": [1.80, 0.13, 43.0], "jump_smash": [0.79, 0.10, 78.0],
 }
 
-## `sag` takes that many metres off the clearance over the tape (a badly hit shot without assist).
-static func solve(p: Vector3, target: Vector3, kind: String, cut := false, sag := 0.0) -> Dictionary:
+static func solve(p: Vector3, target: Vector3, kind: String, cut := false) -> Dictionary:
 	if p.z <= 0 or target.z >= 0 or not PROFILE.has(kind) or p.y <= 0:
 		return {"ok": false, "reason": "geometry"}
 	var ray := Vector3(target.x - p.x, 0, target.z - p.z)
@@ -69,7 +68,7 @@ static func solve(p: Vector3, target: Vector3, kind: String, cut := false, sag :
 	var n := d * p.z / (p.z - target.z)
 	var spec: Array = PROFILE[kind]
 	var attack := kind in ["smash", "jump_smash", "half", "kill"]
-	var margin := TAPE + CORK + float(spec[1]) - sag
+	var margin := TAPE + CORK + float(spec[1])
 	var rise := float(spec[0]) + (0.34 if cut else 0.0)
 	var slope := maxf((rise - p.y) / d, (margin - p.y) / n)
 	var cap := float(spec[2]) * (0.85 if cut else 1.0)

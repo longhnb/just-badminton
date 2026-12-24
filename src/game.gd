@@ -56,7 +56,6 @@ var cmd := Command.new()
 var level := "medium"
 var points := 11
 var venue := "gym"
-var assist := true          # yours only; the CPU always plays assisted
 
 var cam := CameraRig.new()
 var hud := Hud.new()
@@ -106,7 +105,6 @@ func _ready() -> void:
 	level = prefs.level
 	points = prefs.points
 	venue = prefs.venue
-	assist = prefs.assist
 	practice = OS.get_environment("PRACTICE") == "1"
 	if OS.has_feature("web"):
 		practice = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('practice')")) == "1"
@@ -148,8 +146,7 @@ func _ready() -> void:
 	hud.level_selected.connect(func(l: String): level = l; _save_prefs())
 	hud.points_selected.connect(func(p: int): points = p; _save_prefs())
 	hud.venue_selected.connect(func(v: String): set_venue(v); _save_prefs())
-	hud.assist_selected.connect(func(on: bool): assist = on; _save_prefs())
-	hud.setup(level, points, venue, assist)
+	hud.setup(level, points, venue)
 	sfx = Sfx.build()
 	for i in 8:
 		var p := AudioStreamPlayer.new()
@@ -227,7 +224,7 @@ func _on_press_outcome(player: int, code: String, info: Dictionary) -> void:
 
 func _save_prefs() -> void:
 	if not demo:
-		Settings.save_prefs(level, points, venue, assist)
+		Settings.save_prefs(level, points, venue)
 
 # ------------------------------------------------------------------ world
 func _build_world() -> void:
@@ -298,7 +295,6 @@ func new_match(reason := "direct", next_state := -1) -> void:
 	binder = InputAdapter.new(cmd)
 	binder.q_held = Input.is_key_pressed(KEY_Q)
 	m.is_human = [not demo, false]
-	m.set_assist(0, assist or demo)      # the demo's player 0 is a bot
 	m.press_outcome.connect(_on_press_outcome)
 	if echo != null:
 		echo.clear_state()

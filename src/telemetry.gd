@@ -5,7 +5,7 @@ extends RefCounted
 ## the same frame as the 24 review cases. `cork` is the shuttle; the racket centre is not modelled, a contact
 ## happens when the cork is within reach of the shoulder, so `reach_radius` (shoulder -> cork) is the distance.
 const COLUMNS := ["event", "match_id", "flight_id", "press_id", "actor", "player", "tick",
-	"binding", "cmd", "modifier", "assist", "status", "reason",
+	"binding", "cmd", "modifier", "status", "reason",
 	"press_tick", "lock_tick", "contact_tick", "incoming", "wanted", "kind", "downgrade", "hand", "cut", "q",
 	"press_foot_x", "press_foot_y", "press_foot_z", "press_cork_x", "press_cork_y", "press_cork_z",
 	"foot_x", "foot_y", "foot_z", "cork_x", "cork_y", "cork_z", "reach_radius", "reach_error",

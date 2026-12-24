@@ -13,7 +13,7 @@ Mở `project.godot` bằng Godot 4.8 → **F5**. Hoặc xem build web ở phầ
 | Di chuyển | `W A S D` hoặc mũi tên |
 | Bay người cứu cầu | `Shift` + hướng (bấm `Shift` sớm hơn hướng một chút vẫn tính; chỉ `Shift` thì bay lên lưới). Bấm chuột riêng để đánh; sau đó nằm sàn một nhịp rồi mới dậy |
 | Nhảy | `Space` (bấm rồi đánh khi đang lên để đập) |
-| **Ngắm** | Di chuột chọn **bên nào và sâu/nông**; khi `Assist` bật, game luôn đưa cầu **vào sân đối phương** (chuột ở sân mình hay ngoài sân cũng không bị lỗi). Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
+| **Ngắm** | Di chuột chọn **bên nào và sâu/nông** trên sân đối phương. Vòng hồng = điểm cầu sẽ rơi, chữ trên vòng = cú sẽ đánh |
 | Đánh sâu (phông / nâng) | Chuột trái hoặc `J` |
 | Đánh ngắn (bỏ nhỏ / chặn) | Chuột phải hoặc `K` |
 | Tấn công (đập / drive / đẩy) | `E` |
@@ -48,17 +48,9 @@ Cú được chọn từ **nút bạn bấm, độ cao chạm cầu, khoảng c�
 
 Giữ `Q` khi bấm: đập thành đập nửa lực, bỏ nhỏ/gài lưới thành cú cắt. Cú nào không thể đánh được từ vị trí đó thì game hạ xuống drive hoặc lift.
 
-### Assist (bật / tắt trên menu)
+**Cầu chạm băng lưới:** cầu đi đủ nhanh (trên 3,5 m/s) mà cắt đúng mép băng thì lăn qua, rơi sát lưới bên kia và pha cầu tiếp tục. Thấp hơn hoặc chậm hơn là `NET`.
 
-`Assist: ON` (mặc định) giữ mọi cú trong sân và qua lưới. `Assist: OFF` đổi được ăn lấy rủi ro, chỉ cho bạn (máy luôn bật):
-
-- Cửa sổ bấm sau cú tấn công còn 0,2 giây, và cầu phải ở sát điểm đã tính hơn.
-- **Ra ngoài:** mất thăng bằng (chất lượng chạm dưới 0,72) mà ngắm sát biên dọc thì cầu có thể ra ngoài; ngắm sát biên cuối sân cũng vậy với phông, nâng, drive. Vòng hồng cũng chạy ra ngoài vạch theo.
-- **Mắc lưới:** chất lượng chạm dưới 0,65 thì gài lưới và vồ bay thấp hơn, game không đổi chúng thành cú nâng (vài vị trí rất thấp sát lưới vì thế sẽ đánh hụt). Càng mất thăng bằng càng thấp, nhưng phải xuống khoảng 0,55 (vồ) hoặc 0,50 (gài lưới) cầu mới chạm tới băng lưới, nên khi chơi hiếm gặp.
-
-**Cầu chạm băng lưới:** cầu đi đủ nhanh (trên 3,5 m/s) mà cắt đúng mép băng thì lăn qua, rơi sát lưới bên kia và pha cầu tiếp tục. Thấp hơn hoặc chậm hơn là `NET`; cú gài lưới thường chậm hơn mức đó. Chỉ cú đánh khi tắt Assist mới xuống tới tầm này.
-
-Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30), sân và Assist; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
+Menu chọn độ khó (Easy/Medium/Hard), số điểm (7/11/21; thắng cách 2 điểm, trần 30) và sân; lựa chọn được nhớ giữa các lần chơi (`user://settings.cfg`). Đối thủ hiện là máy; chưa có online/2P.
 
 Vòng quanh cầu khi cầu trong tầm vợt: **trắng** = chạm được, **xanh lơ nhấp nháy** = điểm ngọt.
 

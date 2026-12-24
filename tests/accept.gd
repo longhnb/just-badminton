@@ -1,7 +1,7 @@
 extends SceneTree
 ## acceptance on the isolated decision layer (no Match, no view):
 ##   1. footwork: 3 m start, walk misses, a dive saves, 5.5 m still misses
-##   2. block:    jump smash defence, press at every tick 0..60, normal and assisted
+##   2. block:    jump smash defence, press at every tick 0..60
 ##   3. grid:     every intent x position resolves to a legal landing
 ## godot --headless --path . --script tests/accept.gd
 const R = preload("res://src/rig.gd")
@@ -40,7 +40,7 @@ func pickup(save: bool, step: float) -> Dictionary:
 		p = next
 	return {}
 
-func defend(at: int, lateral: float, cmd: String, assist: bool) -> Dictionary:
+func defend(at: int, lateral: float, cmd: String) -> Dictionary:
 	var start := Vector3(0, 2.88, 4.0 * K)
 	var shot := Solver.solve(start, Vector3(0, 0, -4.5 * K), "jump_smash")
 	var p := Vector3(-start.x, start.y, -start.z)
@@ -49,7 +49,6 @@ func defend(at: int, lateral: float, cmd: String, assist: bool) -> Dictionary:
 	m.feet = Vector3(lateral, 0, 3.45 * K)
 	m.opponent_contact()
 	var w := Win.new()
-	w.relaxed = assist
 	w.incoming(11, true)
 	for i in 100:
 		m.tick(Vector2.ZERO)
@@ -76,24 +75,20 @@ func run_checks() -> void:
 	check(pickup(true, 3.0).get("kind", "") == "net", "3.0 m: a dive saves with a net shot")
 	check(pickup(true, 5.5).is_empty(), "5.5 m: a dive is still not magic")
 	print("--- 2. block a jump smash, press tick 0..60 (hitter at z=%.1f, lands %.1f deep, receiver x=0.25 z=%.2f)" % [4.0 * K, 4.5 * K, 3.45 * K])
-	for assist in [false, true]:
-		var ticks := []
-		var kinds := {}
-		for i in 61:
-			var h := defend(i, 0.25, "soft", assist)
-			if not h.is_empty():
-				ticks.append(i)
-				kinds[h.kind] = kinds.get(h.kind, 0) + 1
-		var span := "none" if ticks.is_empty() else "%d..%d" % [ticks[0], ticks[-1]]
-		print("assist=%s hits=%d/61 span=%s kinds=%s" % [assist, ticks.size(), span, kinds])
-		check(ticks.size() >= 30, "block usable, assist=%s (%d/61)" % [assist, ticks.size()])
-		check(kinds.keys() == ["block"], "soft intent vs smash is always a block: %s" % str(kinds))
-		if assist:
-			check(ticks.size() > 0 and ticks[0] == 0 or ticks.size() > 0 and ticks[0] <= 2, "assist covers the first ticks (starts %s)" % span)
-		else:
-			check(ticks.size() > 0 and ticks[0] >= 5, "normal mode does not accept a press at tick 0")
-	check(defend(25, 2.55 * K, "soft", true).is_empty(), "2.55 m wide is out of reach (no teleport)")
-	check(defend(25, 0.25, "safe", true).get("kind", "") == "lift", "safe intent defends with a lift")
+	var ticks := []
+	var kinds := {}
+	for i in 61:
+		var h := defend(i, 0.25, "soft")
+		if not h.is_empty():
+			ticks.append(i)
+			kinds[h.kind] = kinds.get(h.kind, 0) + 1
+	var span := "none" if ticks.is_empty() else "%d..%d" % [ticks[0], ticks[-1]]
+	print("hits=%d/61 span=%s kinds=%s" % [ticks.size(), span, kinds])
+	check(ticks.size() >= 30, "block usable (%d/61)" % ticks.size())
+	check(kinds.keys() == ["block"], "soft intent vs smash is always a block: %s" % str(kinds))
+	check(ticks.size() > 0 and ticks[0] <= 2, "attack defence window covers the first ticks (starts %s)" % span)
+	check(defend(25, 2.55 * K, "soft").is_empty(), "2.55 m wide is out of reach (no teleport)")
+	check(defend(25, 0.25, "safe").get("kind", "") == "lift", "safe intent defends with a lift")
 	print("--- 3. grid: every intent from every pose lands legally")
 	var tested := 0
 	var kinds2 := {}
