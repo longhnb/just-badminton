@@ -1,25 +1,35 @@
-id,command,modifier,serve_side,incoming_fast,prepared,feet_y,feet_z,cork_x,cork_y,cork_z,expected_kind,expected_pose,actual_kind,actual_wanted,actual_pose,actual_clean,pose_error,actual_pass,difference,reachable_at_y,kind_at_that_y
-1,safe,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,high_serve,FH,high_serve,high_serve,FH,true,,true,,,
-2,soft,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,short_serve,FH,short_serve,short_serve,FH,true,,true,,,
-3,attack,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,flick,FH,flick,flick,FH,true,,true,,,
-4,safe,false,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,clear,FH,clear,clear,FH,true,reach,false,pose error: reach,2.18,clear/FH
-5,safe,false,0,false,true,0.0,4.42000007629395,0.18,0.9,4.0,lift,FH,lift,lift,FH,true,,true,,,
-6,soft,false,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,drop,FH,drop,drop,FH,true,reach,false,pose error: reach,2.18,drop/FH
-7,soft,false,0,false,true,0.0,1.26999998092651,0.18,1.35,0.85,net,FH,net,net,FH,true,,true,,,
-8,attack,false,0,false,true,0.0,4.42000007629395,0.18,1.55,4.0,drive,FH,drive,drive,FH,true,,true,,,
-9,attack,false,0,false,true,0.0,4.42000007629395,0.18,2.22,4.0,smash,FH,smash,smash,FH,true,reach,false,pose error: reach,2.18,smash/FH
-10,attack,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,jump_smash,FH,jump_smash,jump_smash,FH,true,reach,false,pose error: reach,2.73,jump_smash/FH
-11,safe,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,jump_smash,FH,jump_smash,jump_smash,FH,true,reach,false,pose error: reach,2.73,jump_smash/FH
-12,attack,true,0,false,true,0.0,4.42000007629395,0.18,2.22,4.0,half,FH,half,half,FH,true,reach,false,pose error: reach,2.18,half/FH
-13,safe,true,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,half,FH,half,half,FH,true,reach,false,pose error: reach,2.73,half/FH
-14,safe,false,0,false,true,0.0,1.41999995708466,0.18,2.05,1.0,kill,FH,kill,kill,FH,true,,true,,,
-15,attack,false,0,false,true,0.0,1.41999995708466,0.18,1.45,1.0,push,FH,push,push,FH,true,,true,,,
-16,soft,false,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,block,FH,block,block,FH,true,,true,,,
-17,safe,false,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,lift,FH,lift,lift,FH,true,,true,,,
-18,soft,true,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,drop,FH,drop,drop,FH,true,reach,false,pose error: reach,2.18,drop/FH
-19,soft,true,0,false,true,0.0,1.26999998092651,0.18,1.35,0.85,net,FH,net,net,FH,true,,true,,,
-20,safe,false,0,false,true,0.0,4.42000007629395,-0.7,2.1,4.0,clear,BH,clear,clear,BH,true,reach,false,pose error: reach,2.01,clear/BH
-21,soft,true,0,false,true,0.0,4.42000007629395,-0.7,2.1,4.0,drop,BH,drop,drop,BH,true,reach,false,pose error: reach,2.01,drop/BH
-22,safe,false,0,false,true,0.0,4.42000007629395,-0.36,2.1,4.0,clear,ATH,clear,clear,ATH,true,,true,,,
-23,safe,false,0,false,false,0.0,4.42000007629395,-0.36,2.1,4.0,clear,BH,clear,clear,BH,true,,true,,,
-24,soft,true,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,block,FH,block,block,FH,true,,true,,,
+id,command,modifier,serve_side,incoming_fast,prepared,feet_y,feet_z,cork_x,cork_y,cork_z,expected_kind,expected_pose,expected_error,actual_kind,actual_wanted,actual_pose,actual_clean,pose_error,actual_pass,difference,reachable_at_y,kind_at_that_y
+1,safe,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,high_serve,FH,,high_serve,high_serve,FH,true,,true,,,
+2,soft,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,short_serve,FH,,short_serve,short_serve,FH,true,,true,,,
+3,attack,false,1,false,true,0.0,3.42000007629395,0.35,1.0,3.0,flick,FH,,flick,flick,FH,true,,true,,,
+4,safe,false,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,clear,FH,reach,clear,clear,FH,true,reach,true,,2.18,clear/FH
+5,safe,false,0,false,true,0.0,4.42000007629395,0.18,0.9,4.0,lift,FH,,lift,lift,FH,true,,true,,,
+6,soft,false,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,drop,FH,reach,drop,drop,FH,true,reach,true,,2.18,drop/FH
+7,soft,false,0,false,true,0.0,1.26999998092651,0.18,1.35,0.85,net,FH,,net,net,FH,true,,true,,,
+8,attack,false,0,false,true,0.0,4.42000007629395,0.18,1.55,4.0,drive,FH,,drive,drive,FH,true,,true,,,
+9,attack,false,0,false,true,0.0,4.42000007629395,0.18,2.22,4.0,smash,FH,reach,smash,smash,FH,true,reach,true,,2.18,smash/FH
+10,attack,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,jump_smash,FH,reach,jump_smash,jump_smash,FH,true,reach,true,,2.73,jump_smash/FH
+11,safe,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,jump_smash,FH,reach,jump_smash,jump_smash,FH,true,reach,true,,2.73,jump_smash/FH
+12,attack,true,0,false,true,0.0,4.42000007629395,0.18,2.22,4.0,half,FH,reach,half,half,FH,true,reach,true,,2.18,half/FH
+13,safe,true,0,false,true,0.55000001192093,4.42000007629395,0.18,2.75,4.0,half,FH,reach,half,half,FH,true,reach,true,,2.73,half/FH
+14,safe,false,0,false,true,0.0,1.41999995708466,0.18,2.05,1.0,kill,FH,,kill,kill,FH,true,,true,,,
+15,attack,false,0,false,true,0.0,1.41999995708466,0.18,1.45,1.0,push,FH,,push,push,FH,true,,true,,,
+16,soft,false,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,block,FH,,block,block,FH,true,,true,,,
+17,safe,false,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,lift,FH,,lift,lift,FH,true,,true,,,
+18,soft,true,0,false,true,0.0,4.42000007629395,0.18,2.2,4.0,drop,FH,reach,drop,drop,FH,true,reach,true,,2.18,drop/FH
+19,soft,true,0,false,true,0.0,1.26999998092651,0.18,1.35,0.85,net,FH,,net,net,FH,true,,true,,,
+20,safe,false,0,false,true,0.0,4.42000007629395,-0.7,2.1,4.0,clear,BH,reach,clear,clear,BH,true,reach,true,,2.01,clear/BH
+21,soft,true,0,false,true,0.0,4.42000007629395,-0.7,2.1,4.0,drop,BH,reach,drop,drop,BH,true,reach,true,,2.01,drop/BH
+22,safe,false,0,false,true,0.0,4.42000007629395,-0.36,2.1,4.0,clear,ATH,,clear,clear,ATH,true,,true,,,
+23,safe,false,0,false,false,0.0,4.42000007629395,-0.36,2.1,4.0,clear,BH,,clear,clear,BH,true,,true,,,
+24,soft,true,0,true,true,0.0,4.11999988555908,0.18,1.19,3.7,block,FH,,block,block,FH,true,,true,,,
+25,safe,false,0,false,true,0.0,4.42000007629395,0.18,2.1,4.0,clear,FH,,clear,clear,FH,true,,true,,,
+26,soft,false,0,false,true,0.0,4.42000007629395,0.18,2.1,4.0,drop,FH,,drop,drop,FH,true,,true,,,
+27,attack,false,0,false,true,0.0,4.42000007629395,0.18,2.1,4.0,smash,FH,,smash,smash,FH,true,,true,,,
+28,attack,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.65,4.0,jump_smash,FH,,jump_smash,jump_smash,FH,true,,true,,,
+29,safe,false,0,false,true,0.55000001192093,4.42000007629395,0.18,2.65,4.0,jump_smash,FH,,jump_smash,jump_smash,FH,true,,true,,,
+30,attack,true,0,false,true,0.0,4.42000007629395,0.18,2.1,4.0,half,FH,,half,half,FH,true,,true,,,
+31,safe,true,0,false,true,0.55000001192093,4.42000007629395,0.18,2.65,4.0,half,FH,,half,half,FH,true,,true,,,
+32,soft,true,0,false,true,0.0,4.42000007629395,0.18,2.1,4.0,drop,FH,,drop,drop,FH,true,,true,,,
+33,safe,false,0,false,true,0.0,4.42000007629395,-0.7,1.95,4.0,clear,BH,,clear,clear,BH,true,,true,,,
+34,soft,true,0,false,true,0.0,4.42000007629395,-0.7,1.95,4.0,drop,BH,,drop,drop,BH,true,,true,,,

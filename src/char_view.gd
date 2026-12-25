@@ -6,6 +6,7 @@ const T = preload("res://src/toon.gd")
 const Athlete = preload("res://src/athlete.gd")
 const Shots = preload("res://src/shots.gd")
 const Rig = preload("res://src/rig.gd")
+const Stroke = preload("res://src/stroke.gd")
 
 const SHOULDER_L := Vector3(0.22, 0.93, 0.0)
 const RACKET_LEN := 0.52
@@ -191,7 +192,8 @@ func update(a: Athlete, shuttle: Vector3, dt: float, at: Vector3 = a.pos) -> voi
 	var fwd := Vector2(0, -s)
 	var want := fwd
 	if a.swing_charging or a.swinging:
-		var ad := Vector2(a.aim.x - at.x, a.aim.z - at.z)
+		var to := Rig.to_local(Stroke.rally_target(a.aim, Stroke.depth_m(Stroke.RING_DEPTH)), s)
+		var ad := Vector2(to.x - at.x, to.z - at.z)
 		if ad.length() > 0.5:
 			want = ad.normalized()
 	elif sp > 1.2:

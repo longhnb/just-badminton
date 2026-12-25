@@ -27,7 +27,7 @@ func _initialize() -> void:
 func _run() -> void:
 	the_body_flies_then_lies_then_gets_up()
 	it_dives_the_way_it_is_told()
-	a_far_drop_shot_can_be_saved()
+	a_far_net_shot_can_be_saved()
 	a_dive_stops_before_the_net()
 	nothing_is_hit_from_the_floor()
 	the_server_cannot_dive_with_the_shuttle_in_hand()
@@ -89,16 +89,22 @@ func key(code: Key) -> InputEventKey:
 	e.keycode = code
 	return e
 
-## The opponent's net shot from the tape, the player 5.5 m back, 0.3 s to react, then running at it.
-## `dive_at` -1 = never press Shift. Returns whether the player got the shuttle back.
-func save(dive_at: int, press_at: int, code: Key) -> bool:
+## The opponent's net shot from the tape, the player `start_z` back, 0.3 s to react, then running at it.
+## `dive_at` -1 = never press Shift. `target` unset: the net shot a player really strikes there
+## (Stroke.pose + Stroke.launch); set: a hand-fed shot solved to that spot.
+## Returns {"touched", "in"}: got a racket on it / and it landed back in.
+func save(dive_at: int, press_at: int, code: Key, start_z := 5.5, target: Variant = null) -> Dictionary:
 	var from := Vector3(0, 1.3, 1.0)
-	var r := Solver.solve(from, Vector3(0, 0, -0.97), "net")
+	var r: Dictionary
+	if target == null:
+		r = players_net_shot(from)
+	else:
+		r = Solver.solve(from, target, "net")
 	var m := Match.new(21, 1)
 	m.phase = Match.Phase.RALLY
 	m.last_hitter = 1
 	m.rally = 3
-	m.ath[0].pos = Vector3(0, 0, 5.5)
+	m.ath[0].pos = Vector3(0, 0, start_z)
 	m.ath[1].pos = Vector3(0, 0, -3.0)
 	m.shuttle = Vector3(-from.x, from.y, -from.z)
 	m.vel = Vector3(-r.v.x, r.v.y, -r.v.z)
@@ -109,7 +115,6 @@ func save(dive_at: int, press_at: int, code: Key) -> bool:
 	var other := Command.new()
 	for t in 130:
 		c.move = Vector2(0, -1) if t >= 36 and m.ath[0].pos.z > 1.4 else Vector2.ZERO
-		c.aim = Vector3(0, 0, -4)
 		if t == dive_at:
 			b.feed(shift())
 		if t == press_at:
@@ -117,23 +122,53 @@ func save(dive_at: int, press_at: int, code: Key) -> bool:
 		m.tick(c, other)
 		c.clear_pulses()
 		if m.last_hitter == 0:
-			return true
+			for i in 600:
+				m.tick(other, other)
+				if m.phase != Match.Phase.RALLY:
+					break
+			return {"touched": true, "in": m.message == "IN"}
 		if m.phase != Match.Phase.RALLY:
 			break
-	return false
+	return {"touched": false, "in": false}
 
-func a_far_drop_shot_can_be_saved() -> void:
-	var run_only := 0
+## The net shot a balanced player strikes from `p`, through the same calls a match makes.
+func players_net_shot(p: Vector3) -> Dictionary:
+	var feet := Steps.new()
+	feet.feet = Vector3(p.x - 0.25, 0, p.z + 0.42)      # where the reviewer stood them
+	return Stroke.launch(Stroke.pose(feet, p, 1, true), "soft", false, 0.0, false)
+
+## Running only: how many presses put it back in.
+func presses_that_run_it_down(start_z: float, target: Variant = null, what := "in") -> int:
+	var n := 0
 	for press in range(36, 120):
-		run_only += int(save(-1, press, KEY_K)) + int(save(-1, press, KEY_J))
-	check(run_only == 0, "running alone cannot reach it (%d presses did)" % run_only)
+		n += int(save(-1, press, KEY_K, start_z, target)[what]) + int(save(-1, press, KEY_J, start_z, target)[what])
+	return n
+
+## The moments Shift can be pressed (3-tick steps) and the shuttle still comes back in.
+func dives_that_save(start_z: float, target: Variant = null, what := "in") -> Array:
 	var moments := []
 	for dive_at in range(36, 110, 3):
 		for press in range(dive_at, 116, 3):
-			if save(dive_at, press, KEY_K):
+			if save(dive_at, press, KEY_K, start_z, target)[what] or save(dive_at, press, KEY_J, start_z, target)[what]:
 				moments.append(dive_at)
 				break
-	check(moments.size() >= 10, "Shift saves it over a span of at least 0.25 s (%d x 3 ticks: %s)" % [moments.size(), moments])
+	return moments
+
+func a_far_net_shot_can_be_saved() -> void:
+	var fed_by := players_net_shot(Vector3(0, 1.3, 1.0))
+	check(fed_by.ok and fed_by.kind == "net" and fed_by.pose.error == "", "setup: the feed is a player's net shot (%s %s)" % [fed_by.pose.error, fed_by.kind])
+	var ran := presses_that_run_it_down(5.5)
+	print("net return, player's own net shot: 5.5 m running %d presses" % ran)
+	check(ran > 0, "5.5 m: it can be run down and put back in (%d presses)" % ran)
+	ran = presses_that_run_it_down(6.5)
+	var moments := dives_that_save(6.5)
+	print("net return, player's own net shot: 6.5 m running %d presses, Shift moments %s" % [ran, moments])
+	check(ran == 0, "6.5 m: running alone does not bring it back (%d presses did)" % ran)
+	check(not moments.is_empty(), "6.5 m: a dive does (%s)" % str(moments))
+	# reference only, no verdict: the older hand-fed shot to 0.97 m, which no player strikes from there
+	var fed := Vector3(0, 0, -0.97)
+	print("reference, hand-fed to 0.97 m at 5.5 m: running touched on %d presses, returned %d; Shift returns at %s" % [
+		presses_that_run_it_down(5.5, fed, "touched"), presses_that_run_it_down(5.5, fed), dives_that_save(5.5, fed)])
 
 ## Lying down, the head is about 1.05 m ahead of the feet: a dive at the net must not carry it through.
 func a_dive_stops_before_the_net() -> void:

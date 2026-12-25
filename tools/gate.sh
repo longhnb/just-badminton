@@ -17,6 +17,6 @@ for s in "$@"; do
   echo "FAIL $s ($(tail -n 1 "$out/$s.txt"))"
   grep -E "FAIL|SCRIPT ERROR|Parse Error" "$out/$s.txt" | sort -u | head -n 12 | cut -c1-200
 done
-[ -e "$out/cases.txt" ] && echo "cases: $(grep -oE "[0-9]+/24" "$out/cases.txt" | tail -n 1) (mốc 14/24)"
+[ -e "$out/cases.txt" ] && echo "cases: $(grep -oE "[0-9]+/34" "$out/cases.txt" | tail -n 1) (phải đủ 34/34)"
 echo "GATE $ok/$# PASS | log: $out"
 [ "$ok" -eq "$#" ]

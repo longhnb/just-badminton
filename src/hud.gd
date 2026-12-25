@@ -10,6 +10,7 @@ signal menu_pressed
 signal level_selected(level: String)
 signal points_selected(points: int)
 signal venue_selected(venue: String)
+signal drill_selected(id: String)
 
 enum Mode { MENU, PLAY, PAUSE, END }
 
@@ -69,6 +70,12 @@ var _menu := Control.new()
 var _end := Control.new()
 var _end_title: Label
 var _end_stats: Label
+var _end_again_btn: Button
+var _drill_mode := false
+var _drill_bar := Panel.new()
+var _drill_title: Label
+var _drill_counts: Label
+var _drill_reason: Label
 var _level_btns := {}
 var _points_btns := {}
 var _venue_btns := {}
@@ -222,8 +229,15 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a smash  = half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
-	K.label(_menu, help, Rect2(0, 405, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
+	K.label(_menu, "TRAINING", Rect2(300, 380, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	x = 300.0
+	for pair: Array in [["smash_defense", "SMASH DEFENSE"], ["corners", "4 CORNERS"], ["serve", "SERVE"]]:
+		var did: String = pair[0]
+		var b4 := K.button(pair[1], Rect2(x, 404, 210, 42), func(): drill_selected.emit(did), 17)
+		_menu.add_child(b4)
+		x += 224.0
+	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE left / right  picks the side; the stroke decides how deep\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a smash  = half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
+	K.label(_menu, help, Rect2(0, 464, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
 	add_child(_end)
@@ -234,8 +248,24 @@ func _build_end() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_end_title = K.label(_end, "", Rect2(0, 170, 1280, 100), 76, Color.WHITE, Color("10223a"), 14, 900)
 	_end_stats = K.label(_end, "", Rect2(0, 290, 1280, 140), 24, Color.WHITE, K.INK, 6, 800)
-	_end.add_child(K.button("PLAY AGAIN", Rect2(500, 450, 280, 64), func(): play_pressed.emit(), 28))
+	_end_again_btn = K.button("PLAY AGAIN", Rect2(500, 450, 280, 64), func(): play_pressed.emit(), 28)
+	_end.add_child(_end_again_btn)
 	_end.add_child(K.button("MENU", Rect2(560, 530, 160, 44), func(): menu_pressed.emit(), 18))
+	_build_drill_bar()
+
+func _build_drill_bar() -> void:
+	_drill_bar.add_theme_stylebox_override("panel", K.rbox(Color("14151cf2"), 14))
+	_drill_bar.position = Vector2(400, 8)
+	_drill_bar.size = Vector2(480, 64)
+	_drill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drill_bar.visible = false
+	add_child(_drill_bar)
+	_drill_title = K.label(_drill_bar, "", Rect2(16, 6, 220, 22), 14, Color("37e271"), K.INK, 0, 800)
+	_drill_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_drill_counts = K.label(_drill_bar, "", Rect2(16, 28, 448, 30), 20, Color.WHITE, K.INK, 4, 800)
+	_drill_counts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_drill_reason = K.label(self, "", Rect2(340, 80, 600, 32), 20, Color("ffd23f"), K.INK, 6, 800)
+	_drill_reason.visible = false
 
 # ---------------------------------------------------------------- public API
 func setup(level: String, points: int, venue: String) -> void:
@@ -250,7 +280,10 @@ func set_mode(new_mode: int) -> void:
 	mode = new_mode
 	var playing := mode == Mode.PLAY or mode == Mode.PAUSE or mode == Mode.END
 	for n in [_panel, _score, _sub, _you, _cpu, _srv, _hint, _chat_box]:
-		n.visible = playing
+		n.visible = playing and not _drill_mode
+	_drill_bar.visible = playing and _drill_mode
+	if not _drill_mode or not playing:
+		_drill_reason.visible = false
 	_menu.visible = mode == Mode.MENU
 	_end.visible = mode == Mode.END
 	_pause.visible = mode == Mode.PAUSE
@@ -260,6 +293,17 @@ func set_mode(new_mode: int) -> void:
 		_bubble.visible = false
 		_tab.visible = false
 		set_spot(Vector2(0.5, 0.5), 0.0)
+
+func set_drill_active(on: bool) -> void:
+	_drill_mode = on
+	_end_again_btn.text = "AGAIN" if on else "PLAY AGAIN"
+	set_mode(mode)
+
+func refresh_drill(title: String, shot_n: int, total: int, returned: int, in_zone: int, reason: String) -> void:
+	_drill_title.text = "%s   ·   %d/%d" % [title, mini(shot_n, total), total]
+	_drill_counts.text = "trả được: %d/%d     đúng vùng: %d/%d" % [returned, total, in_zone, total]
+	_drill_reason.text = reason
+	_drill_reason.visible = _drill_mode and mode == Mode.PLAY and reason != ""
 
 ## The key lights sit bottom-left: lift the chat above them and keep the hint clear of them.
 func set_keys_visible(on: bool) -> void:
@@ -332,6 +376,12 @@ func show_end(winner: int, m: Match) -> void:
 	_end_title.text = "YOU WIN!" if winner == 0 else "CPU WINS"
 	_end_title.add_theme_color_override("font_color", Color("6dff9a") if winner == 0 else Color("ff8a8a"))
 	_end_stats.text = "%d  -  %d\nsmashes %d / %d     longest rally %d" % [m.score[0], m.score[1], m.stats.smash[0], m.stats.smash[1], m.longest]
+
+func show_drill_end(title: String, returned: int, in_zone: int, total: int) -> void:
+	set_mode(Mode.END)
+	_end_title.text = title
+	_end_title.add_theme_color_override("font_color", Color("6dff9a") if in_zone >= 8 else Color("ffd23f"))
+	_end_stats.text = "trả được: %d / %d\nđúng vùng: %d / %d" % [returned, total, in_zone, total]
 
 ## Per-frame refresh from the simulation. `cam` is only used to project the shuttle.
 static func score_text(m: Match) -> String:

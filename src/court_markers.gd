@@ -28,6 +28,8 @@ var _foot := MeshInstance3D.new()
 var _foot_mesh := ImmediateMesh.new()
 var _land_cache := Vector3.ZERO
 var _land_t := 0.0
+var _drill_zone := Node3D.new()
+var _drill_zone_key := ""
 
 func _ready() -> void:
 	add_child(_aim)
@@ -79,22 +81,53 @@ func _ready() -> void:
 	_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_foot)
 	_foot.mesh = _foot_mesh
+	add_child(_drill_zone)
+	_drill_zone.visible = false
+
+func set_drill_zones(rects: Array[Rect2]) -> void:
+	var key := str(rects)
+	if key == _drill_zone_key:
+		return
+	_drill_zone_key = key
+	for c in _drill_zone.get_children():
+		c.queue_free()
+	_drill_zone.visible = not rects.is_empty()
+	for r: Rect2 in rects:
+		var c := r.get_center()
+		var fill := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(r.size.x, 0.008, r.size.y)
+		fill.mesh = fm
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color(0.22, 0.92, 0.56, 0.24)
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fill.material_override = fmat
+		fill.position = Vector3(c.x, 0.024, c.y)
+		_drill_zone.add_child(fill)
+		for edge: Array in [
+			[Vector3(c.x, 0.029, r.position.y), Vector3(r.size.x, 0.006, 0.07)],
+			[Vector3(c.x, 0.029, r.end.y), Vector3(r.size.x, 0.006, 0.07)],
+			[Vector3(r.position.x, 0.029, c.y), Vector3(0.07, 0.006, r.size.y)],
+			[Vector3(r.end.x, 0.029, c.y), Vector3(0.07, 0.006, r.size.y)],
+		]:
+			var b := T.box(_drill_zone, Color("37e271"), edge[0], edge[1])
+			b.material_override = T.unshaded(Color("37e271"))
 
 func update(m: Match, dt: float, playing: bool, mod_held := false, at: Vector3 = m.ath[0].pos) -> void:
 	var a: Athlete = m.ath[0]
-	# aim reticle: turns red when the serve target is illegal
-	var aim := Vector3(0, 0, -5)
+	# aim ring: which way the next stroke goes, not where it lands
+	var spot := Vector3(0, 0, -5)
 	var label := ""
 	if playing:
-		# the reticle shows where the shot WILL go: the cursor is resolved into a legal target for
-		# the stroke you are about to play (same function the match uses at contact)
+		# the same functions the match uses at contact give the side and name of the stroke
 		var pl := m.plan_shot(0, a.aim, mod_held)
-		aim = pl.tgt
+		spot = pl.tgt
 		var serving: bool = (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS) and m.server == 0
 		var incoming: bool = m.phase == Match.Phase.RALLY and m.last_hitter != 0 and m.shuttle.z > 0.0 and m.shuttle.distance_to(a.pos) < 5.0
 		var live := serving or incoming
 		label = pl.label if live else ""
-	_aim.position = aim
+	_aim.position = spot
 	_aim_label.text = label
 	_aim_label.visible = label != ""
 	var col := PINK

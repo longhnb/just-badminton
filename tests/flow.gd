@@ -95,5 +95,44 @@ func run() -> void:
 	check(g.echo.result_text() == "Cầu sau người", "the bot's strokes never show in the player's overlay")
 	g.m.press_outcome.emit(0, "no_press", {})
 	check(g.echo.result_text() == "Không bấm", "no press is reported as such")
+	await keyboard_alone_plays_the_match(g)
 	print("flow checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)
+
+## Approved with P2.5: once a match is running it can be played without touching the mouse.
+## (Menus and the end screen are still mouse only, so the match is started by the call PLAY makes.)
+func keyboard_alone_plays_the_match(g: Node) -> void:
+	g.start_play("test")
+	check(g.m.server == 0 and g.cmd.aim == 0.0, "keys: the player serves, aim is straight ahead")
+	for pair: Array in [[KEY_D, KEY_A], [KEY_RIGHT, KEY_LEFT]]:
+		for code: Key in pair:
+			var was: float = g.m.ath[0].pos.x
+			key(code, true)
+			await ticks(30)
+			key(code, false)
+			check(signf(g.m.ath[0].pos.x - was) == (1.0 if code == pair[0] else -1.0),
+				"keys: %s moves the player" % OS.get_keycode_string(code))
+			await ticks(30)
+	await ticks(60)
+	tap_key(KEY_J)                 # toss
+	await ticks(30)
+	tap_key(KEY_J)                 # strike
+	for n in 240:
+		if g.m.phase == g.m.Phase.RALLY:
+			break
+		await physics_frame
+	check(g.m.phase == g.m.Phase.RALLY and g.m.last_hitter == 0, "keys: J J serves")
+	tap_key(KEY_P)
+	await frames(2)
+	check(g.state == g.State.PAUSE, "keys: P pauses")
+	tap_key(KEY_ESCAPE)
+	await frames(2)
+	check(g.state == g.State.PLAY, "keys: Esc resumes")
+
+func tap_key(code: Key) -> void:
+	key(code, true)
+	key(code, false)
+
+func ticks(n: int) -> void:
+	for i in n:
+		await physics_frame

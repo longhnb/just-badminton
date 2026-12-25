@@ -2,12 +2,14 @@
 
 Tài liệu này là đặc tả triển khai chi tiết để nâng cấp **Just Badminton** từ nền tảng simulation 120 Hz hiện tại lên mức độ mượt, trung thực thị giác (visual-sim truth), giàu cảm giác tay ("game feel") và sẵn sàng mở rộng về sau theo chuẩn game thể thao indie trên Steam (tham chiếu triết lý trải nghiệm của *just volleyball*).
 
+Đây là nguồn duy nhất cho đặc tả đang hiệu lực.
+
 ## Trạng thái triển khai
 
 | Mục | Trong code | Long đã duyệt | Ghi chú |
 |---|---|---|---|
 | P0.1 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã đồng bộ `contact_cue` trong `src/match_sim.gd` và `src/shuttle_view.gd`, xóa `in_reach()` cũ. |
-| P0.2 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã tách `Stroke.resolve_target()`, dùng chung giữa `launch()` và `plan_shot()`. |
+| P0.2 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã tách `Stroke.resolve_target()`, dùng chung giữa `launch()` và `plan_shot()`. Hàm này đã bỏ ở P2.2; nay hai bên dùng `Stroke.rally_target()` / `serve_target()`. |
 | P0.3 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã nối cung chân (`src/court_markers.gd`) vào `steps.balance` và trạng thái `down`. |
 | P0.4 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã thêm `prev_shuttle`, `prev_pos` và nội suy trong `src/game.gd`. |
 | P0.5 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã có `_ghost.copy_from`; `Solver.solve()` được tối ưu theo cách khác bản thiết kế, không có `plane_coarse`. |
@@ -16,12 +18,18 @@ Tài liệu này là đặc tả triển khai chi tiết để nâng cấp **Jus
 | P1.3 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã thêm `hit_sweet`, `hit_dull`, `whiff`, `squeak`, `crowd_cheer` trong `src/sfx.gd` và `src/game.gd`. |
 | P1.4 | Đã có | Long đã duyệt / claude chưa chạy test để duyệt chéo cho nhau | Đã sửa `_dive_decided_flight` 1 lần/đường cầu và chiến thuật chuỗi trong `src/ai.gd`. |
 | P2.1 | Một phần | chờ Long điền | Đã có `tools/analyze_press_log.py`; phần hiệu chuẩn bằng dữ liệu người chơi thật chưa xác nhận. |
-| P2.2 | Một phần | chờ Long điền | Đã gỡ Assist (chặng B) và xong ngắm tự do 2D, bỏ hạ cấp, mắc lưới thật, Net Cord, AI aim 2D, bỏ `Q` cho bỏ nhỏ/gài lưới (chặng C). Còn sai số thực thi, vòng bán kính động và nhãn nguyên nhân Practice (chặng D). |
-| P2.3 | Chưa làm | chờ Long điền | Đặc tả đã chốt đủ 3 bài, chuẩn bị triển khai. |
-| P2.4 | Chưa làm | chờ Long điền | Đặc tả chờ duyệt (chưa sửa `src/`). |
-| Đỡ giao ngắn (AI) | Đã có (NO-GO gate 11/12) | chờ Long điền | Đã thêm `SERVE_REACTION := 0.17` trong `src/ai.gd`; số đỡ giao đạt mốc (`Easy 36.3% / 0%`, `Medium 0% / 0%`, `Hard 0% / 0%`), nhưng lộ 1/493 ca lặp góc của `medium` trong `tests/regressions.gd`. |
+| P2.2 | Phần còn hiệu lực đã có | chờ Long điền | Bỏ Assist, không hạ cấp `smash → drive → lift`, mắc lưới thật, Net Cord. Ngắm 2D và sai số có nhiễu đã bị P2.5 thay. Còn thiếu nhãn nguyên nhân Practice. |
+| P2.3 | Đã có | chờ Long điền | `src/drill.gd`, hàng `TRAINING` trong menu, `--drill=<id>`. |
+| P2.4 | Chưa làm | Long đã duyệt (24/12/2026) | Đặc tả đã chốt; chỉ code sau khi P2.3 chơi thử và commit. P3 làm trước (Long, 25/12/2026). |
+| P2.5 | Đã có | **Long duyệt cảm giác chơi (25/12/2026)** | Gameplay **đóng băng**. `GATE 12/12 PASS`, `cases 34/34`. |
+| P3 | Chưa làm | Chưa có thiết kế được duyệt | Hình ảnh & hoạt ảnh, mục 5. |
+| Đỡ giao ngắn (AI) | Đã có | chờ Long điền | `SERVE_REACTION := 0.17` trong `src/ai.gd`; gate `12/12 PASS` (commit `39f4ef3`). |
 
-Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả tình trạng trước khi sửa.
+**Đọc gì ở đâu:**
+- Cách chơi của **code đang có trong repo**: [README](../README.md).
+- Đặc tả đang hiệu lực, vùng đóng băng và việc còn mở: file này.
+- [generated/](generated/) là số đo và báo cáo của từng thời điểm, không phải đặc tả.
+- [history/](history/) đã bị thay, không dùng làm căn cứ.
 
 ---
 
@@ -40,239 +48,9 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
 
 ---
 
-## 1. Giai đoạn P0 — Sửa lệch Visual-vs-Sim, Nội suy Render & Tối ưu WebGL
+## 1–2. Giai đoạn P0 và P1 — đã có trong code
 
-> **Mục tiêu:** Mọi tín hiệu hình ảnh trên màn hình phải phản ánh đúng 100% sự thật từ simulation, loại bỏ giật cục ở mọi tần số quét / slow-mo, và triệt tiêu nguy cơ tụt FPS (frame spike) trên bản WebGL single-thread.
-
-### P0.1 — Đồng bộ vòng báo tầm vợt & điểm ngọt (`shuttle_view.gd` ↔ `stroke.gd`)
-
-**Vấn đề hiện tại:**
-- `src/shuttle_view.gd` (`_update_halo`) quyết định bật/tắt vòng trắng và màu xanh lơ điểm ngọt bằng `m.in_reach(0)` và `m.quality_of(0)` trong `src/match_sim.gd`.
-- `m.in_reach()` dùng `Athlete.REACH = 1.5 m`, trong khi lớp đánh thật `Stroke.pose()` (`src/stroke.gd`) chỉ cho chạm tối đa `Rig.REACH_MAX = 1.18 m` (cộng `Rig.LEAN = 0.125 m`) và loại các trường hợp cầu sau lưng (`behind`) hoặc nhân vật đang nằm sàn (`down`).
-- Hệ quả: Người chơi thấy vòng sáng quanh cầu ở khoảng `1.2–1.5 m` hoặc cầu hơi sau lưng, bấm chuột nhưng bị hụt (`reach` / `behind`).
-
-**Thiết kế triển khai:**
-1. Trong `src/match_sim.gd`, thêm hàm duy nhất làm nguồn chân lý cho visual cue:
-   ```gdscript
-   ## Trả về trạng thái tiếp xúc thực tế tại tick hiện tại cho lớp hiển thị (halo).
-   ## Không có tác dụng phụ lên simulation.
-   func contact_cue(i: int) -> Dictionary:
-   ```
-   - Khi `phase == Phase.TOSS`: chỉ hợp lệ khi `i == server`, `vel.y < 0.0` và `shuttle.y <= Rig.SERVE_MAX_Y` (trả `{"reachable": true, "sweet": true, "q": 1.0}`).
-   - Khi `phase == Phase.RALLY`: chỉ hợp lệ khi `last_hitter != i` và `pending.is_empty()`. Gọi thẳng:
-     ```gdscript
-     var a: Athlete = ath[i]
-     var local := Rig.to_local(shuttle, a.side)
-     if local.z <= 0.04:
-         return {"reachable": false, "sweet": false, "q": 0.0}
-     var p := Stroke.pose(a.steps, local, 1, true)
-     return {"reachable": p.error == "", "sweet": p.error == "" and p.q >= 0.82, "q": p.q}
-     ```
-2. Trong `src/shuttle_view.gd` (`_update_halo`):
-   - Thay `m.can_hit(0) and m.in_reach(0)` và `m.quality_of(0) > 0.82` bằng `var cue := m.contact_cue(0)`.
-   - Chỉ hiện `_halo` khi `playing and cue.reachable`; bật màu xanh lơ nhấp nháy khi `cue.sweet`.
-3. Dọn dẹp code thừa: Kiểm tra xem `in_reach()`, `quality_of()` trong `src/match_sim.gd` và `REACH`, `strike_point()` trong `src/athlete.gd` còn được file nào (kể cả `tests/` và `ai.gd`) sử dụng không; nếu không còn dùng thì xóa sạch để tránh tồn tại 2 nguồn chân lý song song.
-
-**Kiểm thử & Nghiệm thu:**
-- Thêm test vào `tests/regressions.gd`:
-  - Đặt cầu cách vai `1.38 m` (nằm giữa `1.18 + 0.125` và `1.5`): khẳng định `contact_cue(0).reachable == false` khớp với `Stroke.pose().error == "reach"`.
-  - Đặt cầu ở sau lưng (`behind`) và lúc `steps.phase == "down"`: khẳng định `contact_cue(0).reachable == false`.
-  - Đặt cầu ở trước mặt trong tầm đẹp: khẳng định `contact_cue(0).reachable == true` và `sweet == true`.
-
----
-
-### P0.2 — Đồng bộ công thức điểm rơi giữa Vòng ngắm hồng và `Stroke.launch`
-
-**Vấn đề hiện tại:**
-- `src/match_sim.gd` (`plan_shot`) tính tọa độ ngang bằng `aimv.x * (Court.HALF_W - 0.1) * 0.9`, trong khi `src/stroke.gd` (`launch`) tính bằng `clampf(aim.x, -1, 1) * (Court.HALF_W - 0.10) * (0.68 + 0.32 * q)` kèm drift biên khi `absf(aim.x) > 0.82`.
-- Ngoài ra, `plan_shot` chỉ mô phỏng ý đồ `"safe"` (chuột trái) và không phản ánh trạng thái giữ `Q` (cắt cầu / đập nửa lực) khi cầu đang tới.
-
-**Thiết kế triển khai:**
-1. Trong `src/stroke.gd`, tách phần tính tọa độ đích khỏi `launch()` thành một hàm thuần `resolve_target(kind: String, aim: Vector2, q: float, hand: String, cut: bool, service_side := 0) -> Vector3`. (P2.2 đã bỏ hàm này và cờ `cut`: điểm rơi = con trỏ, `Q` chỉ còn đổi cú đập.)
-2. Cả `Stroke.launch()` lẫn `Match.plan_shot()` đều gọi đúng `Stroke.resolve_target(...)` — đảm bảo không bao giờ lệch công thức.
-3. Trong `Match.plan_shot(i: int, cursor: Vector3, mod_held := false)`:
-   - Nếu đang trong `RALLY` và `Stroke.pose()` hợp lệ, dùng chính `s.q`, `s.hand` để truyền vào `Stroke.resolve_target`.
-   - Truyền `binder.q_held` từ `game.gd` / `court_markers.gd` để khi người chơi giữ `Q`, nhãn trên vòng ngắm phản ánh đúng cú đập nửa lực.
-   - Giữ gọn hiển thị (không nhồi 3 vòng ngắm cùng lúc lên sân gây rối mắt): vòng hồng chính vẫn thể hiện đích của cú chuẩn (`safe`), chỉ cập nhật nhãn khi trạng thái thực sự thay đổi.
-
-**Kiểm thử & Nghiệm thu:**
-- Test trong `tests/regressions.gd`: với cùng `pose`, `aim`, `cmd = "safe"`, `mod = false`, vị trí `plan_shot().tgt` (đổi sang local) phải trùng với `Stroke.launch().target` (sai số `< 1e-4 m`) khi không bị downgrade.
-
----
-
-### P0.3 — Kết nối cung xanh lá dưới chân (`court_markers.gd`) vào `steps.balance`
-
-**Vấn đề hiện tại:**
-- Trong `src/court_markers.gd` (`_draw_foot`), cung xanh lá bao ngoài vòng chân luôn vẽ cứng `span := TAU * 0.78`, không phản ánh trạng thái nào của nhân vật.
-
-**Thiết kế triển khai:**
-1. Trong `src/court_markers.gd` (`_draw_foot`):
-   - Đọc `var st := a.steps`.
-   - Tính tỷ lệ hiển thị `ratio`:
-     - Nếu `st.phase == "down"`: hiện tiến trình hồi dậy `ratio = clampf(1.0 - float(st.down) / float(Rig.DOWN_TICKS), 0.05, 1.0)` với màu cam đỏ `Color("ff6b6b")` để người chơi nhìn rõ khi nào nhân vật đứng dậy đánh tiếp được.
-     - Các trạng thái khác: `ratio = clampf(inverse_lerp(0.45, 1.0, st.balance), 0.08, 1.0)`.
-   - Chiều dài cung: `var max_span := TAU * 0.78`, vẽ nền tối `INK` cho toàn bộ `max_span`, rồi vẽ cung sáng với `cur_span := max_span * ratio`.
-   - Đổi màu theo ngưỡng `st.balance`:
-     - `>= 0.79` (đủ điều kiện choàng đầu / giữ trụ tốt): xanh lá `Color("52e86f")`.
-     - `0.60 .. 0.79` (đang phanh / hồi phục): vàng `Color("ffd23f")`.
-     - `< 0.60` (mất trụ nặng / đang bay cứu): cam đỏ `Color("ff6b6b")`.
-
-**Kiểm thử & Nghiệm thu:**
-- Chạy capture demo (`--demo --shots=...`) kiểm tra trực quan vòng chân khi đứng yên (xanh đầy) và khi phanh/bay cứu (thu ngắn + đổi màu). Không ảnh hưởng bất kỳ test simulation nào.
-
----
-
-### P0.4 — Thêm Physics Interpolation 120 Hz → Render FPS
-
-**Vấn đề hiện tại:**
-- Simulation chạy ở 120 Hz (`_physics_process`), nhưng `src/game.gd` (`_process`) truyền trực tiếp `m.shuttle` và `m.ath[i].pos` (rời rạc theo tick) xuống `shuttle_view.gd`, `char_view.gd`, `court_markers.gd` và `camera_rig.gd`.
-- Khi hiển thị ở 60 Hz / 144 Hz, trên WebGL, hoặc khi bật slow-mo (`Engine.time_scale = 0.32`), cầu và nhân vật có hiện tượng rung/giật cục nhẹ (micro-stutter).
-
-**Thiết kế triển khai:**
-1. Trong `src/match_sim.gd`:
-   - Thêm `var prev_shuttle := Vector3.ZERO`.
-   - Ngay đầu `tick()`, ghi `prev_shuttle = shuttle`.
-   - Trong `reset_serve()`, gán `prev_shuttle = shuttle` sau khi đặt cầu vào tay người giao (tránh nội suy vệt cầu bay ngang sân lúc reset điểm).
-   - Khi cầu đổi vị trí tức thời (nếu có), đồng bộ `prev_shuttle`.
-2. Trong `src/athlete.gd`:
-   - Thêm `var prev_pos := Vector3.ZERO`.
-   - Trong `step()`, gán `prev_pos = pos` trước khi cập nhật `pos` từ `steps.feet`.
-   - Trong `Match.reset_serve()`, sau khi gán `s.pos` và `r.pos`, gán luôn `s.prev_pos = s.pos` và `r.prev_pos = r.pos`.
-3. Trong `src/game.gd` (`_process(dt)`):
-   - Tính hệ số nội suy: `var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)`.
-   - Tính vị trí hiển thị (chỉ dùng cho render, **không ghi ngược vào `m`**):
-     - `var shuttle_vis := m.prev_shuttle.lerp(m.shuttle, alpha)`
-     - `var ath_vis := [m.ath[0].prev_pos.lerp(m.ath[0].pos, alpha), m.ath[1].prev_pos.lerp(m.ath[1].pos, alpha)]`
-   - Cập nhật chữ ký `update(...)` của `char_view.gd`, `shuttle_view.gd`, `court_markers.gd` và `camera_rig.gd` (dùng tham số mặc định hoặc truyền vị trí render) để mọi node hiển thị đều bám `shuttle_vis` và `ath_vis`.
-   - Lưu ý: khi `state != State.PLAY` (đang PAUSE/MENU), đặt `alpha = 1.0` để hình ảnh đứng yên hoàn toàn.
-
-**Kiểm thử & Nghiệm thu:**
-- Thêm test vào `tests/regressions.gd`: sau `reset_serve()`, khẳng định `m.prev_shuttle == m.shuttle` và `m.ath[i].prev_pos == m.ath[i].pos`.
-- Chạy `--demo --fx` kiểm tra slow-mo: cầu và nhân vật trượt mượt, không có vệt nhảy từ điểm cũ sang điểm giao mới.
-
----
-
-### P0.5 — Tối ưu hiệu năng CPU cho WebGL single-thread (`solver.gd`, `hit_window.gd`, `steps.gd`)
-
-**Vấn đề hiện tại:**
-- `Solver.solve()` (`src/solver.gd`) chạy tối đa `24 attempts × 17 bisections × 520 ticks` ≈ **212.000 bước tích phân GDScript** cho *một* phương án; nếu trượt xuống chuỗi downgrade (`smash -> drive -> lift -> short_lift`), số bước lặp trong đúng 1 tick có thể gây spike frame rõ rệt trên WebGL (WASM single-thread).
-- `HitWindow.preview()` (`src/hit_window.gd`) gọi `m.forecast_copy()` cấp phát `Steps` mới mỗi tick 120 Hz trong suốt thời gian chờ chạm.
-
-**Thiết kế triển khai:**
-1. **Tái sử dụng `_ghost` không cấp phát mới (`steps.gd`, `hit_window.gd`):**
-   - Thêm hàm `copy_from(src: Steps) -> void` trong `src/steps.gd` sao chép toàn bộ 14 field tại chỗ. (Giữ `forecast_copy()` gọi `c.copy_from(self)` nếu test còn dùng).
-   - Trong `src/hit_window.gd`, thêm `var _ghost := M.new()` và trong `preview()` gọi `_ghost.copy_from(m)` thay vì `m.forecast_copy()`.
-2. **Tối ưu 2 pha cho `Solver.solve()` (`src/solver.gd`):**
-   - Thêm hàm nội bộ `plane_coarse(h: float, u: float, slope: float, d: float) -> float` dùng bước `4 * H` (30 Hz, tối đa 130 bước — giảm 4× số vòng lặp).
-   - Trong vòng lặp `attempt in 24`:
-     - Bước 1 (lọc nhanh): gọi `plane_coarse(p.y, high, slope, d)`. Nếu `< -0.25` (chắc chắn không tới đích kể cả sai số bước thô), bỏ qua ngay không chạy bisection.
-     - Bước 2 (khoanh vùng nhanh): chạy 9 bước chia đôi bằng `plane_coarse` để thu hẹp khoảng nghiệm `[low, high]`.
-     - Bước 3 (tinh chỉnh chuẩn 120 Hz): mở rộng nhẹ `[maxf(0.0, low - span), minf(high_cap, high + span)]` rồi chạy **8 bước chia đôi bằng `plane()` chuẩn 120 Hz** (tổng độ phân giải vẫn tương đương `2^-17`).
-     - Bước 4: kiểm tra `plane(p.y, high, slope, n) >= margin` bằng đúng bộ tích phân 120 Hz để bảo toàn 100% tính khớp giữa solver và trận đấu thật.
-   - Ghi chú: Kiểm tra thật kỹ sai số trên tập 1.134 ca của `tests/accept.gd` / `tests/verify.gd` — nếu bất kỳ ca nào sai lệch quá `0.5 mm` hoặc đổi quyết định `ok/fail` so với trước, tăng biên mở rộng ở Bước 3 lên `2 * span`.
-
-**Kiểm thử & Nghiệm thu:**
-- Toàn bộ test hiện có (`verify.gd`, `accept.gd`, `sim.gd`, `cases.gd`, `paths.gd`) phải pass 100% với **cùng kết quả xác định**.
-- Viết micro-benchmark nhỏ (chạy tạm qua CLI) đo thời gian `Solver.solve()` trung bình và worst-case trước/sau bằng `Time.get_ticks_usec()`: mục tiêu giảm tối thiểu **5×–10×** thời gian worst-case.
-
----
-
-## 2. Giai đoạn P1 — Nâng cấp Game Feel ("Juice") & AI
-
-> **Nguyên tắc:** Triển khai **từng mục độc lập**, mỗi mục xong để Long tự chơi thử trước khi sang mục kế tiếp.
-
-### P1.1 — Hitstop cục bộ & Squash/Stretch cầu khi Smash / Kill
-
-**Vấn đề hiện tại:**
-- Khi đập cầu (`smash`, `kill`), game chỉ có `cam.kick()` và chữ bay — thiếu cảm giác "nặng tay" và lực nổ tại khoảnh khắc mặt vợt ép vào nút bần.
-
-**Thiết kế triển khai:**
-1. Trong `src/game.gd`:
-   - Thêm `var hitstop_left := 0.0` (tách biệt với `slow_left` của điểm kết thúc rally).
-   - Trong `_on_hit()`:
-     - `smash` với `q >= 0.78` hoặc `kill`: đặt `hitstop_left = 0.032` (32 ms, ~2 frame ở 60 FPS).
-     - `half_smash` hoặc `drive` tốc độ cao (`speed > 26.0`): đặt `hitstop_left = 0.016`.
-   - **Quan trọng (không nuốt input):** Trong `_physics_process`, khi `hitstop_left > 0.0`:
-     - Giảm `hitstop_left -= Flight.DT` và tạm không bước `m.tick()`, **NHƯNG** vẫn giữ nguyên trạng thái `cmd` (không gọi `cmd.clear_pulses()` trong lúc hitstop!) để bất kỳ cú bấm phòng thủ nào của người chơi trong 32 ms đó được xử lý ngay ở tick đầu tiên sau hitstop.
-     - Không đổi `Engine.time_scale` bằng hitstop để tránh xung đột với `_update_slowmo()`.
-2. Trong `src/shuttle_view.gd`:
-   - Thêm hàm `impact_squash(strength: float)` được gọi từ `game.gd._on_hit()`.
-   - Khi kích hoạt, biến dạng `bird.scale` nhẹ trong `0.07 s` (nén ngắn theo trục bay lúc mới chạm rồi giãn dài `Vector3(0.82, 1.32, 0.82) * 1.35` và hồi về `Vector3.ONE * 1.35` theo hàm mũ).
-
-**Kiểm thử & Nghiệm thu:**
-- Viết test trong `tests/regressions.gd` kiểm tra input bấm trong lúc hitstop không bị mất pulse.
-- Long chơi thử 1 trận để duyệt độ dài hitstop (nếu thấy khựng quá thì giảm xuống `0.020 s`).
-
----
-
-### P1.2 — Camera lùi mượt, vòng thu nhỏ quanh dấu `X` và dọn chữ che tầm nhìn
-
-**Vấn đề (theo clip chơi thật):**
-- Cầu phông cao làm camera ngửa gắt (`look.y += lift * 4.6`, `fov += lift * 8.0`): nhân vật và nửa sân nhà bị cắt mất.
-- Dấu `X` hồng chỉ cho biết *vị trí* rơi, không cho biết *bao lâu nữa* cầu tới.
-- Dòng gợi ý phím và chữ tên cú bay trong sân che người chơi.
-
-**Thiết kế:**
-1. `src/camera_rig.gd`: khi cầu cao hoặc sâu về sân nhà, camera lùi `BACK` thêm tối đa `3.0 m` và nâng `HEIGHT` thêm tối đa `1.0 m`; `FOV` chỉ mở tối đa `+2.0°`, `look.y` chỉ ngẩng tối đa `1.3`. Lùi ra nhanh (`4.5`), thu về chậm (`2.2`) để camera không "thở" khi phông qua lại.
-2. `src/court_markers.gd`: vòng đồng tâm quanh dấu `X`, co từ `2.2` (cầu cao từ `4.5 m` trở lên) về `0.55` (cầu sát sàn), đậm dần khi cầu xuống; có viền tối để thấy rõ trên sân cam.
-3. `src/hud.gd`: dòng gợi ý phím chỉ hiện ở hai điểm đầu trận.
-4. `src/game.gd`: chữ bay trong sân chỉ còn `SMASH!` và `NICE!`, đặt trên đầu và lệch về phía vợt. Tên cú nằm ở hộp Practice.
-
-**Kiểm thử & Nghiệm thu:**
-- `tests/regressions.gd`: dùng `cam.unproject_position()` xác nhận chân và đầu người chơi luôn trong khung, kể cả khi cầu ở đỉnh cao.
-- `tests/verify.gd` giữ hai bất biến trong bài rally: **0 frame** nhân vật người chơi bị cắt khỏi khung hình, và **0 frame** mất cầu khi cầu cao từ `6.0 m` trở xuống. Cao hơn thì cầu được phép vượt mép trên, miễn là chỉ báo cầu ngoài màn hình đang bật. Camera không vượt các giới hạn ở trên để đuổi theo cầu (Long đã chốt; cú phông đỉnh 9–13 m ra khỏi mép trên tới ~1.9 s).
-- Long chơi thử các pha phông-đập và phông-bỏ nhỏ.
-
----
-
-### P1.3 — Nâng cấp âm thanh procedural đậm chất cầu lông (`sfx.gd`, `game.gd`)
-
-**Vấn đề hiện tại:**
-- `src/sfx.gd` mới có các âm cơ bản (`hit`, `hit_soft`, `smash`, `jump`, `land`, `toss`, `net`, `floor`, `point`, `lose`, `tick`). Chưa có tiếng rít giày, tiếng gió khi vung hụt, tiếng dây vợt phân biệt sweet spot vs lệch tâm, và phản hồi khán giả.
-
-**Thiết kế triển khai:**
-1. Trong `src/sfx.gd` (`build()`), bổ sung các âm thanh procedural mới (vẫn 100% không dùng file asset ngoài để giữ gói web nhẹ):
-   - `hit_sweet`: tiếng dây vợt căng đanh (tần số cao ~2100 Hz + harmonic ~3400 Hz + transient ngắn, đuôi vang nhẹ kiểu nhà thi đấu).
-   - `hit_dull`: tiếng cầu lệch tâm / tư thế xấu (tần số thấp ~750 Hz + noise ngắn, tắt nhanh `exp(-55 * t)`).
-   - `whiff`: tiếng gió vút khi vung vợt hụt (filtered noise quét biên độ hình chuông `sin(PI * t / dur)`, thời lượng `0.14 s`).
-   - `squeak`: tiếng đế giày rít trên sàn gỗ (chirp tần số cao `2800 -> 3600 -> 2400 Hz`, thời lượng `0.09 s`, âm lượng nhỏ `-10 dB`).
-   - `crowd_cheer`: tiếng khán giả ồ lên/vỗ tay nhẹ (noise đi qua bao hình phồng lên rồi tắt dần `0.75 s`, âm lượng vừa phải `-9 dB`).
-2. Trong `src/game.gd`:
-   - Phát `squeak` khi `m.ath[0].steps.phase` chuyển sang `"plant"` (kèm cooldown `0.28 s` để không lặp liên tục).
-   - Phát `whiff` khi người chơi đánh hụt (khi `a.swinging and not a.swing_hit` vượt qua `Athlete.SWING_FWD` lần đầu trong cú vung).
-   - Trong `_on_hit()`: chọn `hit_sweet` khi `q >= 0.85` (với cú clear/lift/drive), `hit_dull` khi `q < 0.60`, giữ `smash` cho cú đập nhưng biến thiên pitch & âm lượng rõ hơn theo `q`.
-   - Trong `_on_scored()`: phát `crowd_cheer` khi `m.rally >= 10` hoặc thắng điểm bằng `smash`/`kill`.
-
-**Kiểm thử & Nghiệm thu:**
-- Long nghe thử trực tiếp (cả desktop và bản export web) để cân chỉnh `volume_db` từng kênh không bị chói tai.
-
----
-
-### P1.4 — Sửa bug xác suất Dive theo tick & nâng cấp AI có chiến thuật chuỗi (`ai.gd`)
-
-**Vấn đề hiện tại:**
-- Trong `src/ai.gd` (`_rally()`), dòng:
-  ```gdscript
-  if not dived and a.grounded and plan_t < 0.35 and short_by > 0.35 and dist < DIVE_REACH and rng.randf() < cfg.dive * 0.015:
-  ```
-  tung xúc xắc ở **mỗi tick 120 Hz** — khiến xác suất thực tế phụ thuộc vào thời gian điều kiện đúng và tick rate, rất khó cân chỉnh.
-- AI hiện chọn cú đánh độc lập từng quả bằng xác suất cố định, chưa biết phối hợp chuỗi 2 nhịp (ép sâu → bỏ nhỏ, gài lưới → nhảy đập).
-
-**Thiết kế triển khai:**
-1. **Sửa logic quyết định Dive 1 lần/đường cầu:**
-   - Thêm biến `var _dive_decided_flight := -1`.
-   - Khi `not dived and a.grounded and plan_t < 0.35 and short_by > 0.35 and dist < DIVE_REACH and m.flight_id != _dive_decided_flight`:
-     - Gán `_dive_decided_flight = m.flight_id`.
-     - Chỉ tung xúc xắc **1 lần duy nhất**: `if rng.randf() < cfg.dive: cmd.dive = true; dived = true`.
-2. **Nâng cấp chọn cú theo bối cảnh 2 nhịp (áp dụng rõ cho Medium/Hard, không làm khó Easy):**
-   - Trong `_choose_shot(m, a, o)`:
-     - Nếu `cfg.tricks >= 0.1` và đối thủ đang đứng rất sâu (`depth > 0.62`, vừa phải lùi đỡ phông): tăng xác suất chọn `drop` về góc chéo đối diện `o.pos.x`.
-     - Nếu `cfg.attack >= 0.2` và đối thủ đang đứng sát lưới (`depth < 0.32`): tăng xác suất `push` / `clear` sâu ra góc trống sau lưng đối thủ thay vì đánh thẳng vào mặt vợt.
-     - Tránh AI đánh lặp đúng 1 góc quá 3 lần liên tiếp trừ khi đối thủ bỏ trống góc đó.
-
-**Kiểm thử & Nghiệm thu:**
-- Chạy `tests/verify.gd` và bài hiệu chuẩn AI vs AI (`hard` vẫn thắng `easy` cả hai chiều, cùng seed cho ra cùng kết quả 100% deterministic).
-- Kiểm tra lại tỷ lệ thắng của `novice` bot với `easy`/`medium`/`hard` đảm bảo `easy` không bị tăng độ khó ngoài ý muốn.
+Hiển thị khớp mô phỏng, nội suy render, tối ưu WebGL (P0); hitstop, camera, âm thanh, AI Dive và chiến thuật chuỗi (P1). Ghi chú từng mục nằm ở bảng trạng thái; đặc tả nguyên văn: [history/PLAN-P0-P1.md](history/PLAN-P0-P1.md).
 
 ---
 
@@ -288,133 +66,31 @@ Các đoạn 'Vấn đề hiện tại' của mục đã có trong code mô tả
 - Viết một script phân tích nhỏ trong `tools/` (ví dụ `tools/analyze_press_log.py`) đọc `press_log.csv` và in bảng thống kê:
   - Tỷ lệ trúng/hụt tổng thể và theo từng `reason` (`trajectory_changed`, `early_or_out_of_reach`, `behind`, `reach`, `down`).
   - Phân bố độ trễ bấm `contact_tick - press_tick`.
-  - Tỷ lệ các cú bị `downgrade` (`smash -> drive -> lift`).
+  - Tỷ lệ cú không đủ góc qua lưới (cột `clean = false`).
 - Dựa trên số liệu thật:
   - Nếu `trajectory_changed` chiếm > 8% số cú hụt: cân nhắc nới nhẹ `TOL_NORMAL` trong `src/rig.gd` hoặc cho phép cập nhật vị trí mục tiêu vợt theo chuyển động nhỏ của chân trong 4 tick khóa.
   - Tinh chỉnh `RUN_FWD`, `RUN_BACK`, `WINDOW`, `LEVELS` theo cảm nhận người chơi thật.
 
 ---
 
-### P2.2 — Ngắm tự do 2D, Sai số thực thi & Cơ chế Đâm lưới / Net Cord (Một hệ thống duy nhất)
+### P2.2 — Một bộ luật: mắc lưới thật, Net Cord, bỏ Assist
 
-**Nguyên tắc kiến trúc (cập nhật sau brainstorm):**
-- **Bỏ hẳn chế độ `Assist: ON / OFF`:** Không tạo hai bộ luật song song qua nhánh `if assist` (vi phạm nguyên tắc một phiên bản duy nhất của `AGENTS.md` và làm phình logic ở `stroke.gd`, `solver.gd`, `hit_window.gd`, `match_sim.gd`, `court_markers.gd`, `ai.gd`, `hud.gd`, `settings.gd`).
-- Gỡ bỏ hoàn toàn nút `ASSIST` khỏi Menu, `settings.cfg`, và xóa sạch các công tắc cứng cũ (`q < 0.72` ép `OUT`, `TAPE_SAG = 0.5`). Độ dễ/khó của game do **mức AI (`Easy / Medium / Hard`)** quyết định, còn luật ngắm và vật lý cầu chỉ có **một hệ thống duy nhất** áp dụng đồng nhất cho cả người lẫn máy.
+**Trạng thái:** phần dưới đây đang có trong code. Phần ngắm tự do 2D, sai số có nhiễu ngẫu nhiên, chỉ tiêu 15-22% `OUT`/`NET` đã bị P2.5 thay. Đặc tả nguyên văn: [history/PLAN-AIM-AND-ERROR.md](history/PLAN-AIM-AND-ERROR.md).
 
-**Đặc tả chi tiết (toạ độ hitter-local: sân đối phương có `z < 0`; độ sâu = `-z`, đơn vị mét):**
-1. **Ngắm:**
-   - `Rig.aim_point(world_aim, side)` trả `Vector3`: `x` kẹp trong `±(HALF_W + 0,65)`; độ sâu kẹp trong `[0,10 ; HALF_L + 0,65]`.
-   - Trỏ về sân nhà được kẹp thành `0,10 m` sau lưới.
-   - Điểm rơi = con trỏ, giống nhau cho cả 3 nút. Bỏ `DEPTH` và hệ số ngang `0,68 + 0,32q` với cú rally.
-   - Giao cầu giữ nguyên `serve_target`: vẫn dùng `DEPTH` của 3 cú giao, vẫn vào đúng ô chéo, không có sai số.
-2. **Chọn cú:**
-   - `Stroke.choose()` giữ nguyên. Bỏ chuỗi hạ cấp `smash -> drive -> lift` và `short_lift`.
-   - `Q` chỉ còn tác dụng với cú đập (đập nửa lực). Bỏ cú cắt của `drop` và `net` (cờ `cut`, cột `cut` trong CSV, nhãn "Ve cắt" / "Cắt bỏ nhỏ" / "Vê lưới"): khi điểm rơi = con trỏ, ngắm ngắn (dưới 3 m) thì có `Q` hay không cầu bay gần như trùng nhau; ngắm sâu thì `Q` chỉ làm cầu bổng và chậm hơn, việc của chuột trái. Long duyệt ngày 24/12/2026.
-3. **`Solver.solve()` và `refly()`:**
-   - `Solver.solve()` dò góc phóng từ phẳng lên, bước `0,32/d` (`d` = khoảng cách ngang tới đích):
-     - Góc đầu = `max((rise - p.y)/d, (margin - p.y)/n)` như hiện nay, nhưng không vượt góc tối đa.
-     - Góc tối đa:
-       - `smash`, `jump_smash`, `half`, `kill` = `0` (không đánh ngửa lên);
-       - `drop`, `net`, `block`, `push`, `drive` = `max(góc đầu, (rise - p.y)/d) + 3,5/d`;
-       - `lift`, `clear` và các cú giao = như trên nhưng `+ 7,36/d`.
-     - `"half"` luôn phóng ở góc `0` (thiếu luật này thì `Q + E` ra đúng đường bay của `E`).
-     - Góc đầu tiên vượt lưới với đủ `margin` → `clean = true`.
-     - Không góc nào vượt → vẫn phóng ở góc tối đa tới đúng con trỏ, `clean = false`. Vật lý sẵn có trong `src/match_sim.gd` quyết định `NET`, `Net Cord` hay qua. Không báo hụt, không đổi cú.
-   - `refly(p, target, slope)`: giữ góc phóng, tìm tốc độ để rơi đúng `target`, không xét lưới, trần `78 m/s`. Ngoài tầm thì tăng góc `0,1` mỗi lần tới `0,9`; vẫn không tới thì đánh hết lực. Tốc độ không bao giờ âm.
-   - Tốc độ tính: thử góc đầu, rồi góc tối đa (hỏng thì thoát ngay), rồi mới dò ở giữa. Khi tìm tốc độ, dừng ngay lúc độ cao qua lưới thấp hơn `margin`. Không đổi sang dò nhị phân theo góc (đã thử, chậm hơn).
-   - **Cơ chế Net Cord (đã có trong `src/match_sim.gd`):** Tại điểm cắt lưới `cr` trong `_play()`, nếu `absf(cr.x) <= POST_X`, `cr.y` nằm trong vùng mép trên băng lưới (`[NET_H - 0.035, NET_H + 0.015]`) và tốc độ tiến đủ mạnh (`absf(vel.z) > 3.5`), cầu bật nhẹ qua mép lưới với vận tốc bị hãm mạnh, đặt vị trí vượt qua mặt lưới để không dính lặp ở tick kế tiếp, phát `net_touched`, cập nhật lại dự đoán cho bên nhận và cho rally tiếp tục.
-4. **Sai số (luật liên tục, áp dụng như nhau cho người và máy):**
-   - `e = q - (0,10 nếu cầu tới nhanh) - clamp((rally - 12) * 0,01, 0, 0,10)`
-   - `r = 1,60 * clamp((0,85 - e) / 0,40, 0, 1)` (mét, bán kính vòng; liên tục về `0` khi `e >= 0,85`).
-   - `late = clamp((0,42 - front) / 0,42, 0, 1)`
-   - `bias.x = 0,8 * late`, về phía tay vợt (trái tay: ngược dấu).
-   - `bias.y = -0,35 - 0,45 * late`, trái tay thêm `-0,35` (âm = ngắn).
-   - Cầu tới nhanh: `bias.y = +0,9` với `"safe"`, `-0,35` với hai nút kia. Kẹp độ dài `bias <= 1`.
-   - `noise` = điểm đều trong hình tròn bán kính `1`, RNG gieo bằng `hash(Vector2i(match_seed, flight_id))`.
-   - `lệch = (0,7 * bias + 0,3 * noise) * r`; `đích thật = con trỏ + lệch`, độ sâu tối thiểu `0,05`.
-   - Cú có `r > 0`: giải `solve()` cho con trỏ, rồi `refly()` tới đích thật với **cùng góc phóng**.
-   - `Match._init` nhận thêm `match_seed = 0`. `game.gd` tạo seed một lần mỗi trận và ghi vào log.
-5. **Cửa sổ bấm:**
-   - Một bộ duy nhất: `WINDOW_ASSIST` (`39`) → `WINDOW_ATTACK`, `TOL_EASY` (`0,115`) → `TOL`, xóa `TOL_NORMAL`.
-6. **AI (`src/ai.gd`):**
-   - Giữ cách chọn cú và biến `t`; chỉ đổi cách ra điểm ngắm.
-   - `AIM_DEPTH`: `clear 6,15`; `lift 5,88`; `drop 1,52`; `net 0,81`; `block 2,10`; `push 3,55`; `drive 5,55`; `kill 2,20`; `smash 4,85`; `short_smash 4,19`.
-   - `ay = (lerp(0,6, HALF_L - 0,4, t) - 3,35K) / 3,35K`
-   - `độ sâu = min((AIM_DEPTH + ay * (0,24 nếu net, còn lại 0,78)) * K, HALF_L - 0,45) + rand(±hand) * 0,5`; tối thiểu `0,3`.
-   - Ngang: thay `rand(±err) * 0,7` bằng `rand(±hand)`, kẹp `±(HALF_W + 0,65)` ở cả 3 chỗ tính `tx`.
-   - `hand` (m), thêm vào `LEVELS`: `easy 1,25`; `medium 0,95`; `hard 0,60`; `novice 1,05`. `err` giữ cho các việc khác.
-7. **Hiển thị & Nhãn Practice:**
-   - Vòng hồng nằm đúng con trỏ đã kẹp (lúc giao cầu: `serve_target`).
-   - Bán kính vẽ = `max(cỡ vòng hiện nay, r)`.
-   - `plan_shot` trả thêm `radius`. Cầu chưa vào tầm: dùng `q = steps.balance`. Trong tầm: dùng `q` của `pose`.
-   - Bấm muộn còn bị trừ `q` tối đa `0,14` nên `r` thật có thể lớn hơn vòng vẽ trước khi bấm tối đa `0,56 m`.
-   - Nhãn Practice khi `OUT`/`NET` (đặt trong `src/outcome.gd`), lấy lý do đầu tiên đúng:
-     - `OUT`: con trỏ ngoài vạch → `"Ra ngoài: ngắm quá vạch"`.
-     - `NET`: `clean = false` → `"Mắc lưới: ngắm quá sát lưới"`.
-     - Còn lại: `"Ra ngoài: "` hoặc `"Mắc lưới: "` + `đỡ cú nhanh` / `bấm muộn` / `chạm muộn` / `trái tay` / `mất trụ` / `đuối sức`.
-8. **Mục tiêu:**
-   - `medium-medium` và `hard-hard` có **15–22%** số điểm kết thúc bằng `OUT`/`NET`, **không** tính điểm kết thúc ngay ở cú giao.
-   - Bản thử (48 trận mỗi cặp): `17,4%` và `17,0%`; Net Cord `1,5–3,8` lần mỗi 100 điểm.
-9. **Giới hạn đã biết:**
-   - Nâng cầu (`lift`) chỉ cần qua mép lưới `0,14 m` như `drop`/`block` (trước là `0,74`). Trước đó nâng từ sát lưới bị đẩy lên quá cao: rơi ngắn `1–2 m`, hoặc `2,1–2,8 s` mới xuống lại tầm đập, trong khi ngoài đời khoảng `1,6 s`. Long duyệt 24/12/2026.
-   - Chạm cầu cách lưới dưới khoảng `0,3 m` mà nâng rất sâu thì cầu vẫn rơi ngắn: chạm càng thấp, càng sát lưới thì càng ngắn.
+**Đang hiệu lực:**
+- Không có chế độ `Assist`. Người và máy chung một bộ luật; độ khó nằm ở AI (`Easy / Medium / Hard`).
+- Không có chuỗi hạ cấp `smash → drive → lift`, không báo hụt thay cho mắc lưới: cầu rời vợt thật, vật lý quyết định. `half` chỉ do `Q` (P2.5).
+- Mắc lưới và Net Cord (`src/match_sim.gd`), xét tại điểm cầu cắt mặt lưới, trong khoảng hai cột: cao trong `[NET_H - 0,035, NET_H + 0,015]` và `|vel.z| > 3,5` → cầu lăn qua mép, rơi sát lưới bên kia, pha cầu tiếp tục; còn lại, thấp hơn `NET_H` → `NET`. Cầu chưa rơi lại được về bên người đánh.
+- `lift` chỉ cần qua mép lưới 0,14 m (Long duyệt 24/12/2026). Chạm thấp, cách lưới dưới khoảng 0,3 m mà nâng sâu thì cầu vẫn rơi ngắn.
+- Một bộ cửa sổ bấm: `WINDOW` 24 tick, `WINDOW_ATTACK` 39 tick, `TOL` 0,115 (`src/rig.gd`).
 
-**Thứ tự làm (hết mỗi chặng phải dừng, báo cáo, chờ Long trả lời):**
-
-Bản tham chiếu đã chạy được, chỉ đọc, có thể đã bị máy dọn: `/private/tmp/claude-501/s/491440436875/scratchpad/p22/`. Không chép nguyên file (còn sót `relaxed`, `set_assist`, comment cũ). Nếu mất, làm theo đặc tả trên.
-
-**Chặng B: gỡ Assist (chỉ làm khi Long đã duyệt đặc tả)**
-
-- Giữ đúng hành vi Assist ON hiện nay. Xoá trong settings.gd, hud.gd (nút, signal, câu trợ giúp), game.gd,
-  match_sim.gd, hit_window.gd, stroke.gd, solver.gd (sag), rig.gd (RISK_*, TAPE_SAG), telemetry.gd,
-  tools/analyze_press_log.py, README.md. settings.cfg cũ còn khoá assist vẫn phải đọc được.
-- Xoá các test chỉ kiểm Assist OFF hoặc nút Assist; giữ test Net Cord. tests/accept.gd bỏ vòng lặp assist.
-- Đổi cột CSV: xem telemetry xử lý file có header cũ thế nào. Không được làm mất press_log.csv cũ của Long.
-- Nghiệm thu: các dòng tỷ số AI mà tests/verify.gd in ra phải GIỐNG HỆT trước khi sửa. Ghi lại trước khi bắt đầu.
-- `grep -rni assist src tests tools README.md` không còn kết quả nào thuộc tính năng này. DỪNG.
-
-**Chặng C: mục 1, 2, 3, 6 và vị trí vòng ngắm**
-
-Viết test trong tests/regressions.gd trước và cho thấy nó fail, rồi mới sửa:
-- q >= 0,85, nhiều vị trí chạm cách lưới từ 0,6 m, cả 3 nút: cầu qua lưới thì rơi cách con trỏ dưới 0,01 m;
-- trỏ ngoài vạch -> OUT;
-- đập từ z = 6,5, cao 2,2, trỏ sâu 1,0 -> rời vợt, kind vẫn là smash, kết quả NET;
-- Q + E và E cùng điểm ngắm có đường bay khác nhau; không cú nào bay về sân nhà.
-Test cũ phải đổi theo luật mới:
-- tests/paths.gd, test_downgrade_is_reported_as_what_happened: 3 kiểm tra "smash -> drive" đổi thành smash thật và NET.
-- tests/paths.gd, `test_q_pairs`: hai cú nay có cùng điểm rơi, nên dòng "Q changes the flight" so vận tốc `m.vel` ngay lúc đánh thay cho `landing`. Chỉ cặp `E` / `Q + E` phải khác nhau; hai cặp chuột phải (`drop`, `net`) phải giống hệt.
-- accept.gd, cases.gd, regressions.gd: launch()/tick() nhận Vector3 thay Vector2, resolve_target không còn.
-- accept.gd "every intent lands legally": đổi thành "rơi đúng con trỏ hoặc mắc lưới".
-- Test so sánh solver: viết lại hàm đối chiếu theo luật mục 3.
-Không nới ngưỡng hay xoá test nào khác chỉ để cho xanh; nếu thấy cần, dừng và hỏi.
-Bỏ cột `downgrade` trong CSV, thêm `clean`; cập nhật tools/analyze_press_log.py. DỪNG để Long chơi thử.
-
-**Chặng D: mục 4, bán kính vòng và nhãn ở mục 7**
-
-Test trước:
-- q < 0,85: cầu qua lưới thì rơi cách con trỏ không quá r + 0,01 m;
-- cùng seed cho trận giống hệt; khác match_seed cho trận khác;
-- plan_shot().radius bằng r lúc đánh khi cùng thế người và không bị phạt bấm muộn;
-- mỗi nhãn nguyên nhân có một ca kiểm tra;
-- 8 trận medium-medium và 8 trận hard-hard, seed cố định: tỷ lệ theo mục 8 nằm trong 10-27%
-  (dải rộng hơn mục tiêu vì ít trận). Báo riêng số đo với ít nhất 24 trận mỗi cặp.
-Thêm cột `radius` vào CSV. Cập nhật README, bảng trạng thái và đoạn P2.2 trong senior-game-architect/SKILL.md. DỪNG.
-
-Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian `launch()` trung bình và p99 trước/sau, ghi rõ test nào đã đổi và vì sao. WebGL chưa đo thì ghi "chưa đo".
-
-**Kiểm thử & Nghiệm thu:**
-- Gỡ sạch code/UI/setting của `Assist ON/OFF`; kiểm tra không còn nhánh `if assist`.
-- Test deterministic trong `tests/regressions.gd`:
-  - Ngắm tự do 2D ở trạng thái đứng vững (`q >= 0,85`): cầu rơi đúng tâm vòng hồng (kể cả khi trỏ ra ngoài vạch → `OUT`).
-  - Đứng cuối sân trỏ đập sát lưới: cầu rời vợt thật và chạm lưới (`NET`) thay vì bị hạ cấp thành `lift` hay báo hụt.
-  - Net Cord: chạm thấp dưới băng lưới → `NET` fault; chạm đúng mép trên băng lưới → lăn qua sân đối phương, không dính lặp và rally tiếp tục.
-  - Mô phỏng AI vs AI nhiều trận giữ 100% deterministic theo seed và đạt dải tỷ lệ lỗi mục tiêu.
+**Chưa làm:** nhãn nguyên nhân Practice khi `OUT` / `NET`. Đặc tả cũ gắn với mô hình sai số cũ: viết lại theo các nguyên nhân ở P2.5 và cho Long duyệt trước khi code.
 
 ---
 
 ### P2.3 — Practice Drills (Chế độ tập bài chuyên biệt)
 
-**Trạng thái:** Đặc tả đã chốt đủ 3 bài (Long duyệt 24/12/2026), chuẩn bị triển khai.
+**Trạng thái:** đã có trong code (`src/drill.gd`), đặc tả Long duyệt 24/12/2026; chờ Long chơi thử.
 
 **Mục tiêu:** Khắc phục đúng điểm yếu mà tác giả *just volleyball* thừa nhận khi mới phát hành (người mới chưa có bài tập riêng để luyện phản xạ từng kỹ thuật).
 
@@ -423,7 +99,7 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
 - HUD trong bài tập: bộ đếm quả `n/10`, số quả **"trả được"** (qua lưới, trong sân), số quả **"đúng vùng"** (chỉ tính khi đã trả được), vùng đích vẽ trực tiếp trên sân, và sau mỗi quả hiện một dòng lý do trượt. Hết bài hiện màn kết quả với `AGAIN` / `MENU`. `P` / `Esc` vẫn tạm dừng như trận thường.
 - Nhãn Practice (`echo.show_result`) **luôn bật** trong bài tập.
 - Quả đầu đặt người tập ở giữa sân; các quả sau người tập **tự chạy về** (tập hồi vị), không dịch chuyển tức thời. Máy đợi khoảng `1.2 s` và đợi người tập đứng dậy nếu vừa `dive` rồi mới phát quả kế tiếp.
-- Dùng chung vật lý, cửa sổ bấm, ngắm tự do 2D và luật như trận thật.
+- Dùng chung vật lý, cửa sổ bấm, ngắm một trục ngang (P2.5) và luật như trận thật.
 - **Không** ghi `press_log.csv` (tránh dữ liệu lặp một kiểu làm lệch P2.1) và **không** ghi đè `settings.cfg`.
 - **Không** chạy chat, quip, hoặc slow-mo của trận trong bài tập. Không lưu kỷ lục, không mở khoá, không có mức độ khó riêng.
 
@@ -438,23 +114,20 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
 **Bài 2 — Bốn góc (`4 CORNERS`):**
 - Máy phát quả cao rơi không sâu quá `6.0 m` (đứng giữa sân chỉ thấy sàn nhà tới khoảng `6.1 m`). Quả 1–5 về giữa nửa sân; quả 6–10 lệch trái/phải `1.5 m` để buộc di chuyển. Phát xong máy **không đánh trả**, chấm theo điểm rơi.
 - Mỗi quả sáng một góc bên sân đối phương: trước-trái, trước-phải (độ sâu `<= 2.2 m`), sau-trái, sau-phải (độ sâu `>= 5.0 m`), với `|x| >= 1.0 m`. Mỗi góc xuất hiện ít nhất 2 lần trong 10 quả.
-- Điều kiện **đạt**: phải đúng **cả vùng lẫn loại cú** — góc trước đánh bằng chuột phải, góc sau đánh bằng chuột trái (vì cú đánh đi đúng chỗ ngắm, chuột trái ngắm sát lưới vẫn rơi đúng góc trước nhưng ngoài đời sẽ biếu đối thủ đập).
+- Điều kiện **đạt**: phải đúng **cả vùng lẫn loại cú** — góc trước đánh bằng chuột phải, góc sau đánh bằng chuột trái (trước/sau do nút quyết định, chuột chỉ chọn trái/phải; `kill` tính là chuột trái).
 
 **Bài 3 — Giao cầu (`SERVE`):**
 - Luân phiên ô phải/trái. Trình tự 10 quả: 4 giao ngắn (chuột phải), 3 giao cao (chuột trái), 3 giao vút (E). Máy không đỡ.
 - Vùng đích đổi mỗi quả: sát chữ T (`|x|` trong `[0.25, 1.3]`) hoặc sát biên (`|x|` trong `[1.8, 3.0]`).
-- Độ sâu vùng đích:
-  - Giao ngắn: `2.44–2.70 m` (dải `Stroke.serve_target` cho phép: `2.44–2.98 m`).
-  - Giao cao: `>= 7.0 m` (dải `Stroke.serve_target` cho phép: `6.29–7.90 m`).
-  - Giao vút: `>= 6.5 m` (dải `Stroke.serve_target` cho phép: `5.84–7.72 m`).
-  - Biên ngang `Stroke.serve_target` cho phép: `|x|` trong `[0.23, 3.01] m` (`HALF_W - 0.10 = 3.008 m` với `K = 1.2`).
+- Độ sâu mỗi cú giao cố định: ngắn 2,69 m, cao 7,22 m, vút 6,78 m. Người tập chỉ chọn trái/phải trong ô chéo (`|x|` từ 0,23 đến 3,01 m).
+- Vùng đích theo độ sâu: giao ngắn `2,44–2,90 m`; giao cao `>= 7,0 m`; giao vút `>= 6,5 m`.
 
 **Kiến trúc kỹ thuật (đã chốt với Long):**
 - Tạo file simulation thuần `src/drill.gd`: không đọc node render, mọi ngẫu nhiên dùng RNG gieo từ `(bài, lần chơi)` để giữ 100% deterministic.
-- Máy phát đi đúng đường cú đánh thật: dựng `pose`, gọi `Stroke.launch()` rồi commit qua `Match._commit_shot()` (giống `_serve_contact` trong `src/match_sim.gd`), tuyệt đối không tự gán vận tốc cầu. Ở quả 4–10 của Bài 1, bấm `jump` thật cho máy bật lên rồi đánh gần đỉnh (`~0.3 s` sau khi bật).
-- `Match` của bài tập đặt `target_score = 30` (không lấy số điểm trong cài đặt để trận không tự kết thúc giữa bài), đặt `server = 0` và `score[0] = <số thứ tự quả>` trước mỗi quả (để `award()` không đổi quyền giao và `lane_x(0)` / `bounds_for(0)` luân phiên ô giao đúng luật mà không giảm điểm).
+- Máy phát đi đúng đường cú đánh thật: dựng `pose`, `Stroke.choose()`, `Solver.solve()` tới điểm đã định (riêng máy phát được chọn cả độ sâu) rồi commit qua `Match._commit_shot()`, tuyệt đối không tự gán vận tốc cầu. Ở quả 4–10 của Bài 1, bấm `jump` thật cho máy bật lên rồi đánh gần đỉnh (`~0.3 s` sau khi bật).
+- `Match` của bài tập đặt `target_score = 30` (không lấy số điểm trong cài đặt để trận không tự kết thúc giữa bài), đặt `score[0] = <số thứ tự quả>` trước mỗi quả, với `server = 0` ở bài giao cầu và `server = 1` ở bài máy đưa cầu (để `lane_x` / `bounds_for` luân phiên ô giao đúng luật).
 - Chặn `Match.tick()` tự gọi `reset_serve()` sau `1.9 s` kể từ `award()` khi ở chế độ bài tập mà không đổi luật hay luồng trận thường.
-- **Lý do trượt 1 dòng:** không thêm hàm vào `src/outcome.gd` và không làm gì của P2.2 Chặng D. Chạm và trượt cửa sổ bấm vẫn dùng `Outcome`; `src/drill.gd` đổi sẵn `reason` từ signal `scored(winner, reason)` (`"OUT"`, `"NET"`, `"OWN SIDE"`) sang tiếng Việt và thêm `"Sai vùng"` / `"Sai nút"`.
+- **Lý do trượt 1 dòng:** không thêm hàm vào `src/outcome.gd`. Chạm và trượt cửa sổ bấm vẫn dùng `Outcome`; `src/drill.gd` đổi sẵn `reason` từ signal `scored(winner, reason)` (`"OUT"`, `"NET"`, `"OWN SIDE"`) sang tiếng Việt và thêm `"Sai vùng"` / `"Sai nút"`.
 - Trong `src/game.gd`: mọi lần đổi `Match` đi qua `new_match(reason)`; bỏ qua kiểm tra `hud_mismatch` trong `_process` khi đang ở bài tập; `_dump_log()` không ghi `press_log.csv`, không gọi `_save_prefs()`; tắt `hud.chat()`, quip và `_begin_slowmo()`; thêm tham số CLI `--drill=<tên>` gọn như `--demo` để chụp ảnh nghiệm thu.
 
 **Nghiệm thu:**
@@ -462,14 +135,14 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
   - Với mỗi bài: bot bấm chuẩn **bằng `Command` qua cửa sổ bấm thật** (không gán thẳng kết quả) đạt `10/10`; không bấm đạt `0/10`. Nếu bot không đạt `10/10` thì báo số đo, không tự nới vùng/cửa sổ hay giảm tốc độ cầu.
   - Cùng seed và input cho cùng kết quả; `press_log` không tăng thêm dòng.
   - Bài 2: đánh đúng vùng nhưng sai nút không được tính đạt.
-- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới `14/24`.
+- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới mốc hiện hành (mục 4).
 - Chụp ảnh từng bài ở cả **Gym** và **Nationals** (`--drill=`, `--shots`, `--out`) và chụp ảnh **Menu**: nhân vật không bị cắt khỏi khung, chữ không che sân, khối `help` trên menu không bị cắt.
 
 ---
 
 ### P2.4 — Replay Mode gọn nhẹ (Tiền đề cho Online PvP)
 
-**Trạng thái:** Đặc tả chờ duyệt (chưa sửa `src/`).
+**Trạng thái:** Long đã duyệt (24/12/2026); **chỉ code sau khi P2.3 đã được chơi thử và commit, và sau P2.5** (replay ghi `Command`).
 
 **Mục tiêu:** Tận dụng kiến trúc simulation deterministic 120 Hz để xem lại trận vừa chơi theo từng pha cầu, hỗ trợ tua chậm, bước từng tick và đổi góc máy.
 
@@ -483,27 +156,25 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
   - `Esc`: thoát về màn hình hết trận.
   - Dải gợi ý phím cố định ở đáy màn hình.
 - `C` đổi **4 góc máy cố định** (dùng sẵn `cam.override` trong `src/camera_rig.gd`, không có camera tự do):
-  1. **Sau lưng người chơi** (như lúc chơi, `cam.override = []`).
-  2. **Ngang sân** (thấy độ cao qua lưới `1.55 m` và điểm chạm).
-  3. **Sau lưng đối thủ**.
-  4. **Trên cao** (thấy toàn sân và vị trí đứng).
+  1. **Sau lưng người chơi**: như lúc chơi (`cam.override = []`).
+  2. **Ngang sân**: `(9.1, 3.6, 0)` / nhìn vào `(0, 2.0, 0)` / `fov = 70`.
+  3. **Sau lưng đối thủ**: `(0, 5.8, -12.4)` / nhìn vào `(0, 0.5, 0)` / `fov = 65`.
+  4. **Trên cao**: `(0, 14.8, 0.6)` / nhìn vào `(0, 0, 0)` / `fov = 65`.
+  - Với các số này, cả hai người nằm trong khung từ `99.9%` thời gian rally trở lên. Tường, biển, khán đài có che hay không phải xác nhận bằng ảnh chụp ở cả hai sân.
 
-**Kiến trúc kỹ thuật (đã đối chiếu mã nguồn):**
-- `Match` (`src/match_sim.gd`) không có ngẫu nhiên nên **không cần seed**. Ghi `points`, `first_server` và `Command` của **cả hai người** theo `sim_tick` (chỉ ghi khi `move`/`aim` đổi hoặc có pulse `jump_press`/`dive`/`hit`/`hit_mod`). Khi phát lại **không chạy AI**.
+**Kiến trúc kỹ thuật (đã duyệt):**
+- `Match` (`src/match_sim.gd`) không có ngẫu nhiên nên **không cần seed**.
+- **Ghi `Command` mỗi tick cho cả hai người** (bỏ cách "chỉ ghi khi đổi"): `PackedVector2Array` (`move`), `PackedFloat64Array` (`aim`, là `float` từ P2.5; dùng 64-bit để phát lại không lệch), `PackedByteArray` (`hit`, `jump_press`, `dive`, `hit_mod`). Dung lượng khoảng **1–1.6 MB** cho trận 3–5.5 phút (giữ trong RAM). Khi phát lại **không chạy AI**.
 - **Ghi bản sao trước `m.tick()`:** `Match.tick()` tự sửa `Command` tại chỗ (xóa `sc.hit = ""` trong `Phase.SERVE`, xóa `cmds[server].dive = false` trong `SERVE`/`TOSS`), nên phải chụp bản sao trước khi gọi `m.tick(c0, c1)`.
-- **Ghi sự kiện hủy lệnh ngoài tick:** `_pause()` (kể cả khi mất focus `NOTIFICATION_*_FOCUS_OUT`) gọi `m.cancel_pending(0, "pause")` ngoài `m.tick()` (xóa `dive_wait`, `jump_request`, `wins[0]`, `serve_cmd`, `swing_charging`/`swinging`). Phải ghi thành sự kiện gắn `sim_tick` và phát lại đúng vị trí để replay không bị lệch.
+- **Ghi sự kiện hủy lệnh ngoài tick:** `_pause()` (kể cả khi mất focus `NOTIFICATION_*_FOCUS_OUT`) gọi `m.cancel_pending(0, "pause")` ngoài `m.tick()`. Ghi thành sự kiện gắn `sim_tick` và phát lại đúng vị trí để replay không bị lệch.
 - **Đếm theo `sim_tick`, không theo frame:** Hitstop bỏ qua `m.tick()` trong `_physics_process`, nên mọi bản ghi và con trỏ phát lại neo theo `m.sim_tick`.
-- **Nhảy tới pha N:** tạo `Match` mới, chạy `tick()` tới đầu pha N khi **chưa nối tín hiệu** (không phát tiếng, không hiệu ứng), sau đó mới nối tín hiệu hiển thị/âm thanh. Đo trên Mac: mô phỏng lại trận 2–3 phút mất khoảng `0.2–0.3 s` (web chưa đo).
-- **Cách ly trạng thái trận thật & watchdog:**
-  - Khi xem lại: không ghi `press_log.csv`, không chạy `hud.chat()`, không bật `_begin_slowmo()` tự động.
+- **Nhảy pha bằng checkpoint (không chạy lại từ đầu trận):** Mỗi lần vào pha mới (`POINT -> SERVE`), lưu: vị trí trong bản ghi, `score`, `server`, `sim_tick`, `flight_id`. Nhảy pha = `Match.new(points, 0)`, gán `score` (`duplicate()`), `server`, `sim_tick`, `flight_id = số đã lưu - 1` (vì `reset_serve()` tự tăng `1`), gọi `reset_serve()`, nối tín hiệu, gọi `cam.snap_to(m)` và `shuttle_view.reset_effects()`, rồi phát từ vị trí đó. Đã thử: 356 pha trên 12 trận không lệch, dựng dưới `0.1 ms` (so với `340–740 ms` khi chạy lại cả trận trên Mac).
+- **Cách ly trạng thái khi xem lại:**
+  - Dùng **state riêng** (không dùng `State.PLAY`) để mất focus không gọi `cancel_pending` lên trận replay.
+  - **Không nối** `m.finished` vào `_on_finished`.
+  - Không ghi `press_log.csv`, không chạy `hud.chat()`, không bật `_begin_slowmo()` tự động.
   - Thoát về màn hình hết trận: đặt lại `Engine.time_scale = 1.0`, khôi phục trận đã kết thúc (kết quả, thống kê, `log_written`) mà không gọi `_dump_log()` lại.
-  - Cập nhật watchdog `_watch_score()` và kiểm tra `hud_mismatch` trong `src/game.gd` để việc tạo `Match` replay và nhảy pha không ghi nhầm `untracked_new_match`, `score_decreased_in_place` hay `hud_mismatch` vào `reset_log`.
-- **Dung lượng thực tế trong RAM:** Mốc cũ "5–15 KB/trận" là quá thấp — đo thực tế có khoảng **11–17 nghìn lần đổi command mỗi trận**; vì chỉ giữ 1 trận vừa xong trong RAM nên không vấn đề, nhưng khi triển khai cần đo và báo dung lượng thật.
-
-**Lưu ý hình học 2 sân cho 4 góc máy (đã đối chiếu `src/arena.gd`):**
-- **Sau lưng đối thủ (`z < 0`):** tường sau Gym ở `z = -13.8 m` (cửa/thảm `-13.46 m`), khán đài sau Nationals bắt đầu ngay ở `z = -13.0 m`. Góc máy này phải đặt phía trước `z = -13.0 m` (ví dụ `z ≈ -12.4 m`, `y ≈ 5.8 m`) để không bị tường Gym hay khán đài Nationals che.
-- **Ngang sân (`x`):** biển quảng cáo Nationals ở `|x| = 8.4 m` (cao `1.12 m`), khán đài Gym bắt đầu ở `|x| = 9.3 m`. Đặt trong khoảng `|x| ≈ 8.1 m`, `y ≈ 2.2–2.6 m`, `z = 0` để nhìn thẳng ngang lưới không bị biển/khán đài chắn.
-- **Trên cao (`y`):** đèn trần Gym ở `y = 15.8 m` (có bóng ngay tại `(0, 15.8, 0)`), trần nhà ở `16.2 m`. Đặt thấp hơn `15.5 m` (ví dụ `(0, 14.8, 0.6)` nhìn `(0, 0, 0)`, lệch nhẹ `z` để tránh gimbal lock của `look_at`).
+  - Cập nhật watchdog `_watch_score()` và kiểm tra `hud_mismatch` trong `src/game.gd` để không báo nhầm.
 
 **Nghiệm thu:**
 - Test trong `tests/regressions.gd`:
@@ -511,18 +182,138 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
   - Nhảy thẳng tới pha N cho trạng thái giống hệt phát tuần tự từ đầu tới pha N.
   - Xem replay xong: kết quả trận, `press_log`, `settings` không đổi.
 - Chụp ảnh đủ **4 góc máy ở cả hai sân** (Gym và Nationals): tường, khán giả, biển quảng cáo, nóc/đèn trần không che cầu hay nhân vật.
-- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới `14/24`.
+- `bash tools/gate.sh`: `GATE 12/12 PASS`, `cases` không dưới mốc hiện hành (mục 4).
 - Báo cáo sau khi làm: file đã đổi, dòng `GATE` và `x/24`, thời gian nhảy pha và dung lượng RAM đo được, đường dẫn ảnh, phần chưa kiểm được (ví dụ bản web), checklist 1–2 phút.
 
 **Không làm:** commit/push/deploy; lưu hay chia sẻ file; online; camera tự do; chỉnh sửa replay.
 
 ---
 
+### P2.5 — Ngắm một trục ngang, độ sâu theo kỹ thuật, sai số thực thi
+
+**Long chốt ngày 24/12/2026:** người chơi chỉ quyết định đi đâu, đánh sang hướng nào (trái/phải), dùng cú gì và lúc nào. Độ sâu do cú đánh, tư thế và lúc chạm quyết định. Cầu bay theo vật lý sau khi chạm: không sửa quỹ đạo giữa không trung, không tự nhắm vào chỗ trống, không sai số ngẫu nhiên.
+
+#### Long duyệt (25/12/2026)
+
+> **P2.5 — GAMEPLAY FEEL APPROVED BY PRODUCT OWNER.** Long đã trực tiếp chơi thử và hài lòng với thuật toán đường cầu hiện tại, kể cả khi không sử dụng chuột.
+
+- **Bản đã chơi:** bản web của bản thử sai số (xác định qua máy chủ cổng 8080 mở sáng 25/12 và mã băm `index.pck`).
+- **Nguồn:** commit `39f4ef3` + diff chưa commit. Bản chụp nguyên vẹn (mã nguồn, bản web, diff, SHA-256): `../just-badminton-approved-2026-12-25/`, xem `MANIFEST.md` trong đó.
+- **Đã áp vào repo** ngày 25/12; `src/` trùng bản đã chơi. Chưa commit.
+- Phê duyệt là cho cảm giác đường cầu. Các mục ở "Còn mở" chưa được Long xem từng mục.
+
+#### Đóng băng (từ 25/12/2026)
+
+Không đổi gameplay, vật lý, timing, movement, input khi Long chưa yêu cầu. Regression xử lý riêng; **không đổi cảm giác chơi để test xanh**.
+
+| Vùng | Gồm |
+|---|---|
+| Mô phỏng | `src/` `ai`, `athlete`, `command`, `court`, `drill`, `flight`, `hit_window`, `match_sim`, `outcome`, `rig`, `shots`, `solver`, `steps`, `stroke` (`.gd`) |
+| Input | `src/input_map.gd`; phần đọc phím, chuột và `AIM_SENS = 2,0` trong `src/game.gd` |
+| Nhịp | 120 Hz (`project.godot`); hitstop trong `src/game.gd`: 0,032 / 0,016 s, ngưỡng `q` 0,78 và 26 m/s |
+
+`rig.gd` nghe như khung hoạt ảnh nhưng chứa luật (tầm với, cửa sổ bấm, Net Cord, tốc độ chạy). `athlete.gd` giữ `SWING_FWD` / `SWING_TOTAL` mà hoạt ảnh đọc.
+
+**Khóa bằng test** (đỏ nghĩa là gameplay đã đổi: sửa code, không sửa giá trị chuẩn; chỉ cập nhật khi Long yêu cầu đổi gameplay):
+- `tests/regressions.gd`, `gameplay_is_frozen`: dấu vết từng tick của 5 trận CPU seed cố định; vận tốc phóng của mọi loại cú từ tư thế sạch và xấu; cửa sổ bấm, Net Cord, `AIM_SENS`, hitstop, 120 Hz, phím `J` / `K` / `E`.
+- `tests/flow.gd`, `keyboard_alone_plays_the_match`: chạy, giao cầu, tạm dừng chỉ bằng phím.
+- Khóa không bắt được thay đổi ở phần khác của `game.gd` (ví dụ thứ tự xử lý trong `_physics_process`, slow-mo): sửa `game.gd` thì đọc diff.
+
+**Chơi bằng bàn phím:** trong trận đủ (`WASD` / mũi tên, `Space`, `Shift`, `J` / `K` / `E`, `Q`, `P` / `Esc`, `H`, `T`, `Tab`). Ngắm chỉ có chuột: không chạm chuột thì `aim = 0`, cú đánh nhắm đường giữa sân (giao cầu: giữa ô). **Menu, màn Pause và màn hết trận chỉ bấm được bằng chuột** (nút không nhận focus); thêm phím cho các màn đó là việc mới, chưa làm.
+
+#### Đang trong code
+
+**Ngắm:**
+- Chỉ đọc chuột theo trục X: `aim = clamp(aim + dx / bề_rộng_viewport * 2 * SENS, -1, 1)`, không nhân `delta`. `SENS = 2,0`: quét hết sân bằng khoảng 640 px.
+- `-1` = trái, `+1` = phải, nhìn từ sau lưng người đánh. `Command.aim` là `float`, độc lập với camera, vị trí người và bên sân. AI cũng trong `[-1, 1]`.
+- Bắt chuột khi đang chơi, trả ở menu / tạm dừng / kết quả. Mất focus hoặc mất khoá chuột khi đang chơi → tạm dừng.
+- Rally: `x đích = aim * (HALF_W - 0,10)`. Giao cầu: nội suy trong ô chéo (`0,23` đến `HALF_W - 0,10`), không mirror, không `abs`.
+- Độ sâu giao cầu cố định theo cú (`short 2,24`, `high 6,02`, `flick 5,65` mét chuẩn).
+- Vòng hồng ở độ sâu cố định (`3,35 * K`), chỉ chạy ngang; chữ trên vòng là cú mà chuột trái sẽ đánh. Vòng **không** phải điểm cầu rơi.
+
+**Đường chuẩn không phụ thuộc `q`.** Bảng khai theo mét sân chuẩn, nhân `Court.K = 1,2` ở đúng một chỗ (`src/stroke.gd`):
+
+| Cú | Khoảng sâu (chuẩn) | Cú sạch (trong game) | Khoảng hở trên băng (m) |
+|---|---|---|---|
+| clear | 5,7-6,5 | nhắm 7,80 | 1,0 |
+| lift | 5,3-6,5 | nhắm 7,80 | 0,14 |
+| drive | 4,0-6,2 | nhắm 7,44 | 0,08 |
+| push | 2,5-4,5 | nhắm 5,40 | 0,14 |
+| drop | 0,8-1,8 | nhắm 1,56 | 0,25 |
+| net | 0,2-0,8 | nhắm 0,60 | 0,18 |
+| block | 0,6-2,2 | nhắm 1,68 | 0,25 |
+| smash | 2,0-5,3 | 28 m/s, sâu tối đa 6,36 | 0,10 |
+| jump_smash | 1,5-4,8 | 32 m/s, tối đa 5,76 | 0,10 |
+| half | 2,5-5,5 | 20 m/s, tối đa 6,60 | 0,13 |
+| kill | 0,5-3,6 | 16 m/s, tối đa 4,32 | 0,035 |
+
+- `clear`, `lift`, `drive`, `push`, `drop`, `net`, `block`: từ chỗ chạm mà không qua được lưới thì dời về phía đầu dễ của cú, tới độ sâu gần nhất qua được.
+- `smash`, `jump_smash`, `half`, `kill`: đánh ở tốc độ danh nghĩa theo đường cắm nhất còn qua lưới, rơi đâu do đường bay; chỉ giảm tốc khi sẽ vượt độ sâu tối đa.
+- Không tự đổi `smash` → `half`: Half Smash chỉ do `Q`.
+
+**Sai số thực thi** lệch vector phóng về lực (%), góc phóng (độ) và hướng (độ), rồi chỉ còn vật lý; không gọi lại solver.
+
+| Nguyên nhân | Bắt đầu tính khi |
+|---|---|
+| `behind` chạm sau người | `front` dưới 0,16 m |
+| `ahead` chạm quá trước | `front` trên 0,55 (`clear`), 0,70 (cú trên đầu khác), 0,85 m (còn lại) |
+| `lateral` với ngang | lệch ngang trên 0,45 m (trên đầu) hoặc 0,70 m |
+| `low` chạm thấp | `drop`, `net`, `block`, `push`, `drive`, `lift`: dưới ngưỡng cao của từng cú (bảng `LOW`) |
+| `balance` mất trụ | `balance` dưới 0,97 |
+| `back` / `forward` / `across` đang lùi, lao tới, chạy ngang | trên 1 / 2 / 1 m/s |
+| `rush` bấm muộn | dưới 8 tick trước lúc chạm (cầu nhanh: 3) |
+| `dive` bay cứu | đang bay; khi đó không tính lỗi nào khác |
+
+- Mỗi thứ tính một lần: lực nhân (xấu nhất trong `balance`/`back`/`dive`) × (xấu nhất trong `behind`/`ahead`/`lateral`/`low`) × `rush` × `forward`; góc phóng và hướng mỗi thứ lấy một nguyên nhân lớn nhất. Độ lớn theo bốn nhóm cú (nhẹ, lực, phẳng, cầu cao) nằm ở bảng `FAULT`.
+- Chạm muộn hoặc trễ tay ở cú trên đầu (trừ cú nhẹ) làm ngửa vợt. `clear` trái tay từ cuối sân bị hạ trần lực. `lift` bấm muộn khi đỡ cú nhanh thì thành dài.
+- Đứng vững thì trùng khít đường chuẩn. Không RNG, không phạt theo độ dài rally, không phạt phẳng trái tay, không kẹp điểm rơi vào sân.
+- **Mất trụ:** phanh thường và thao tác trên không không tính; bị kéo ngược hướng đang chạy thì tính, cho tới khi đạt 3,5 m/s theo hướng mới. Tiếp đất, đứng dậy và bay cứu vẫn trừ.
+- Giao cầu chưa có sai số.
+
+**AI và bài tập:** AI chỉ chọn nút và `aim` ngang. `4 CORNERS`: trước/sau do nút quyết định.
+
+**Số đo lúc duyệt** (cột "trước" là repo khi chưa có sai số thực thi):
+
+| Đo | Trước | Bản duyệt |
+|---|---|---|
+| Lưới 8040 quỹ đạo: `NET` / Net Cord / `OUT` ngang / `OUT` dài (%) | 0 / 0 / 0 / 0 | 15,2 / 5,0 / 7,1 / 1,7 (tư thế sạch: 0 / 0 / 0 / 0) |
+| CPU Easy đấu Easy: `OUT` / tổng điểm | 152 / 356 | 102 / 369 |
+| CPU Medium đấu Medium: `OUT` / `NET` | 65 / 0 (376 điểm) | 21 / 5 (371 điểm) |
+| CPU Hard đấu Hard: `OUT` / `NET` | 0 / 0 | 1 / 26 (375 điểm) |
+| Web: việc mỗi khung p50 / p99 (ms), Chrome headless, M1 Pro | 4,7 / 7,4 · bóp CPU 4 lần: 6,6 / 14,2 | 4,7 / 7,4 · bóp CPU 4 lần: 6,8 / 13,8 |
+| Một tick mô phỏng trong 6 trận CPU 21 điểm (native): p99,9 / tệ nhất (ms) | 1,0 / 34 | 0,9 / 8,1 |
+
+Cứu net: ở 5,5 m chạy là trả được, ở 6,5 m chỉ bay cứu mới trả được. Ngoài tám quyết định của bản thử còn sửa một lỗi: phép tính hướng của `Solver._steepest` dao động ở cú chéo gắt sát lưới. Quá trình đo và phương án đã loại: [history/PLAN-AIM-AND-ERROR.md](history/PLAN-AIM-AND-ERROR.md).
+
+#### Còn mở (đóng băng theo bản duyệt; chỉ mở lại khi Long yêu cầu)
+
+| # | Việc | Muốn sửa thì |
+|---|---|---|
+| 1 | CPU Easy còn `OUT` 28%: 42/102 là `lift` dài do chạm quá trước, 38 là `lift` ra biên khi chạy ngang | đổi gameplay (`FAULT.lob`) |
+| 2 | Cửa sổ chạy cứu net ở 5,5 m hẹp đi so với bản trước: 48 → 25 nhịp bấm | đổi gameplay |
+| 3 | `jump_smash` / `kill` chạm quá trước vẫn qua lưới và cắm hơn cú sạch (34/60 và 8/40 điểm lưới đo; ngắn hơn trung vị 0,47 và 0,29 m) | đổi gameplay (`FAULT.power.ahead`) |
+| 4 | Lao tới vẫn cộng tới 5% lực cho cú đập | đổi gameplay |
+| 5 | 4/127 lỗi "lao tới" ở cú lực gần như không thấy được (điểm rơi đổi 0,12–0,29 m) | hiển thị (P3) |
+| 6 | `lift` giải lâu nhất ~10 ms trong đo riêng từng lần gọi (bản trước ~1,4 ms). Trong trận CPU không tệ hơn trước nên chưa sửa; chưa đo trong WebAssembly | tối ưu, phải giữ nguyên dấu vết |
+| 7 | `drop` / `net` / `block` tư thế xấu: `NET` 24–31%, `OUT` ngang 10–14% trong lưới đo | đổi gameplay |
+| 8 | Số tự chọn khi làm: ngưỡng "quá trước" riêng cho `clear` 0,55 m; `kill` rơi tới 3,6 m | đổi gameplay |
+| 9 | Chưa kiểm: Safari, điện thoại, máy yếu, âm thanh. Net Cord chưa rơi lại được bên người đánh | — |
+
+#### Chưa làm
+
+- **Đổi nút** (đổi input nên đang nằm trong vùng đóng băng): chuột trái `clear` / `lift`; chuột phải `block` / `net` / `drop`; `Q` + chuột phải `slice`; `E` `kill` / `push` / `smash` / `drive`; nhảy + `E` `jump_smash`; `Q` + `E` `half`. `slice` và `kill` bằng `E` chưa có trong code (`slice` sâu 0,5–1,3 m chuẩn).
+- **Hiển thị:** vòng hồng vẫn gợi một độ sâu cố định trong khi chuột chỉ có một trục; hướng đã nêu là dải cảnh báo ngang tại `aim` kèm nhãn nguyên nhân Practice. Xét trong P3.
+- Thử khoá chuột, `Esc`, `P`, mất focus trên trình duyệt thật.
+
+---
+
 ## Sửa lỗi: CPU Easy và Medium không đỡ được quả giao ngắn
 
-**Hiện trạng & nguyên nhân (đã đối chiếu code):**
+**Trạng thái:** đã có trong code (commit `39f4ef3`).
+
+**Hiện trạng trước khi sửa & nguyên nhân:**
 - Ở `src/match_sim.gd` (`reset_serve`), người đỡ đứng cách lưới `Court.SERVE_Z = 4.08 m`. Trong `src/ai.gd` (`think`), bên đỡ đứng yên suốt pha `SERVE`/`TOSS`, rồi khi cầu rời vợt vào `_rally()` lại tiếp tục chờ hết `cfg.reaction` (`Easy = 0.55 s`, `Medium = 0.32 s`) trong khi `_toward(a, hp)` vẫn giữ người ở `4.08 m`.
-- Quả giao ngắn rơi ở `~2.44–2.98 m` sau lưới nên thời gian bay ngắn; hết độ trễ phản xạ, `Easy` (tốc độ `0.68`) và phần lớn trường hợp của `Medium` (`0.82`) không kịp chạy lên và trượt với `miss reach`.
+- Quả giao ngắn rơi nông (2,69 m từ P2.5) nên thời gian bay ngắn; hết độ trễ phản xạ, `Easy` (tốc độ `0.68`) và phần lớn trường hợp của `Medium` (`0.82`) không kịp chạy lên và trượt với `miss reach`.
 
 **Cách sửa:**
 - Chỉ sửa `src/ai.gd` (`_rally()`): thêm hằng số `const SERVE_REACTION := 0.17` và dùng `var react := minf(float(cfg.reaction), SERVE_REACTION) if m.serve_active else float(cfg.reaction)` thay cho `cfg.reaction` trong điều kiện chờ trước khi lập kế hoạch.
@@ -543,7 +334,7 @@ Sau chặng B, C, D: chạy `bash tools/gate.sh` đủ 12 bộ, báo thời gian
 
 ## 4. Checklist Kiểm thử Bắt buộc (Chạy sau mỗi PR/Bước)
 
-Chạy `bash tools/gate.sh` (đủ 12 bộ). Cách đọc kết quả và mẫu báo cáo 4 phần nằm tại `.claude/skills/gameplay-verification-and-review/SKILL.md`.
+Chạy `bash tools/gate.sh` (đủ 12 bộ). Mốc `cases` là `34/34` (24 ca cũ, 10 trong đó là ca từ chối, và 10 ca trong tầm). Cách đọc kết quả và mẫu báo cáo 4 phần nằm tại `.claude/skills/gameplay-verification-and-review/SKILL.md`.
 
 Chụp hình đối chiếu trực quan khi sửa `court_markers.gd`, `shuttle_view.gd`, `camera_rig.gd` hoặc `game.gd`:
 
@@ -552,3 +343,22 @@ mkdir -p /tmp/shots
 godot --path . --resolution 1280x720 --write-movie /tmp/x.avi --fixed-fps 60 -- \
   --demo --fx --level=hard --shots=2.4,3.5,5.0 --out=/tmp/shots
 ```
+
+---
+
+## 5. Giai đoạn P3 — Hình ảnh & hoạt ảnh
+
+**Trạng thái: chưa có thiết kế được duyệt. Không code P3 cho tới khi Long duyệt thiết kế ở mục này** (Long, 25/12/2026).
+
+**Ràng buộc đã chốt:** mọi thay đổi hoạt ảnh và hiệu ứng giữ nguyên kết quả mô phỏng.
+- Chỉ sửa lớp hiển thị: `char_view`, `shuttle_view`, `court_markers`, `camera_rig`, `fx`, `hud`, `sfx`, `arena`, `toon`, `ui_kit`, `input_echo` (`.gd`).
+- Lớp hiển thị chỉ đọc state mô phỏng, không ghi ngược, không làm đầu vào cho gameplay.
+- Hitstop nằm trong vùng đóng băng vì đổi nhịp bấm của người chơi.
+- `gameplay_is_frozen` và `tests/flow.gd` phải xanh sau mỗi bước; mỗi bước đổi một thứ, Long chơi thử rồi mới sang bước kế.
+
+**Hiện trạng đã đo (25/12/2026, 1005 lần chạm trong 3 trận CPU):**
+- Hoạt ảnh vung đã chạy theo state mô phỏng (`swing_t`, `contact_pos`). Đập và giao cầu: đầu vợt trùng điểm chạm.
+- 268 lần (27%) đầu vợt vẽ lệch hơn 15 cm so với điểm chạm, 19 lần hơn 30 cm (tối đa 44 cm); trung vị 13–15 cm ở `lift`, `net`, `drive`, `push`. 254/268 ca là cầu chạm sát vai vẽ dưới 0,64 m: tay trong `char_view.gd` không co ngắn hơn 0,12 m, cộng vợt 0,52 m.
+- Việc hiển thị còn nợ từ P2.5: lỗi thực thi khó thấy (còn mở #5), dải cảnh báo trên vòng ngắm và nhãn nguyên nhân khi `OUT` / `NET`.
+
+**Chưa chốt:** P3 nhắm tới điều gì (chờ Long), rồi mới đề xuất phương án.

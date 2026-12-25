@@ -1,0 +1,76 @@
+source,kind,cases_before,cases_after,unclean_cases,over_cap_before,worst_over_before_ms,over_cap_after,worst_over_after_ms,speed_changed,speed_changed_on_clean_shots,outcome_changed,outcome_transitions,mean_depth_before_m_changed,mean_depth_after_m_changed
+extreme_contact,ALL,4352,4352,,300,17.92,0,0,320,0,0,,6.6,6.6
+extreme_contact,clear,480,480,,0,0,0,0,0,0,0,,,
+extreme_contact,drop,800,800,,0,0,0,0,0,0,0,,,
+extreme_contact,half,480,480,,300,17.92,0,0,320,0,0,,6.6,6.6
+extreme_contact,kill,288,288,,0,0,0,0,0,0,0,,,
+extreme_contact,lift,960,960,,0,0,0,0,0,0,0,,,
+extreme_contact,net,288,288,,0,0,0,0,0,0,0,,,
+extreme_contact,push,576,576,,0,0,0,0,0,0,0,,,
+extreme_contact,smash,480,480,,0,0,0,0,0,0,0,,,
+random_solve,ALL,6000,6000,2361,1327,60.0,0,0,1327,0,337,IN>OWN SIDE:159;NET>IN:96;IN>NET:61;NET>OWN SIDE:20;IN>OUT:1,4.213,2.552
+random_solve,block,429,429,207,176,60.0,0,0,176,0,1,NET>IN:1,5.693,3.411
+random_solve,clear,429,429,4,4,17.0,0,0,4,0,0,,3.052,2.849
+random_solve,drive,428,428,54,11,39.0,0,0,11,0,0,,6.281,6.026
+random_solve,drop,429,429,87,62,53.0,0,0,62,0,0,,6.117,4.851
+random_solve,flick,429,429,12,11,47.0,0,0,11,0,0,,6.398,4.956
+random_solve,half,428,428,304,107,34.35,0,0,107,0,39,NET>IN:39,0.274,3.064
+random_solve,high_serve,429,429,6,4,38.0,0,0,4,0,0,,4.699,3.797
+random_solve,jump_smash,428,428,282,0,0,0,0,0,0,0,,,
+random_solve,kill,428,428,311,175,43.73,0,0,175,0,49,NET>IN:49,0.989,2.925
+random_solve,lift,429,429,2,2,30.0,0,0,2,0,0,,5.416,4.697
+random_solve,net,429,429,331,320,32.98,0,0,320,0,148,IN>OWN SIDE:98;IN>NET:30;NET>OWN SIDE:19;IN>OUT:1,4.684,1.124
+random_solve,push,428,428,214,173,26.11,0,0,173,0,1,NET>IN:1,5.609,3.588
+random_solve,short_serve,429,429,270,269,53.62,0,0,269,0,93,IN>OWN SIDE:61;IN>NET:31;NET>OWN SIDE:1,5.083,1.746
+random_solve,smash,428,428,277,13,10.54,0,0,13,0,6,NET>IN:6,-0.888,3.028
+ai_match easy-easy,clear,1729,1729,,0,0.00,0,0.00,,,,,,
+ai_match easy-easy,drop,192,192,,0,0.00,0,0.00,,,,,,
+ai_match easy-easy,high_serve,175,175,,0,0.00,0,0.00,,,,,,
+ai_match easy-easy,lift,2154,2154,,0,0.00,0,0.00,,,,,,
+ai_match easy-easy,net,8,8,,0,0.00,0,0.00,,,,,,
+ai_match easy-easy,short_serve,181,181,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,block,919,961,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,clear,42,43,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,drive,586,570,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,drop,736,789,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,half,18,22,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,high_serve,169,158,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,jump_smash,1251,1365,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,lift,2208,2415,,50,30.00,0,0.00,,,,,,
+ai_match hard-hard,net,364,413,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,push,892,940,,59,60.00,0,0.00,,,,,,
+ai_match hard-hard,short_serve,177,201,,0,0.00,0,0.00,,,,,,
+ai_match hard-hard,smash,16,16,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,block,38,40,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,clear,11,9,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,drive,255,251,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,drop,241,243,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,half,4,5,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,high_serve,168,167,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,jump_smash,263,260,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,lift,1796,1751,,1,30.00,0,0.00,,,,,,
+ai_match medium-medium,net,56,56,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,push,31,33,,1,57.02,0,0.00,,,,,,
+ai_match medium-medium,short_serve,208,209,,0,0.00,0,0.00,,,,,,
+ai_match medium-medium,smash,0,1,,0,0,0,0.00,,,,,,
+ai_match novice-easy,block,1,1,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,clear,287,287,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,drive,46,46,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,drop,124,124,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,high_serve,102,102,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,jump_smash,56,56,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,lift,792,792,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,net,15,15,,0,0.00,0,0.00,,,,,,
+ai_match novice-easy,short_serve,166,166,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,block,25,24,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,clear,11,12,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,drive,181,182,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,drop,195,191,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,half,4,4,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,high_serve,144,143,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,jump_smash,212,213,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,lift,1660,1648,,1,30.00,0,0.00,,,,,,
+ai_match novice-medium,net,48,49,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,push,27,25,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,short_serve,194,196,,0,0.00,0,0.00,,,,,,
+ai_match novice-medium,smash,2,1,,0,0.00,0,0.00,,,,,,

@@ -69,7 +69,7 @@ func scene(target: Vector3, feet: Vector3, v: Vector3, at: int, fast: bool) -> M
 	m.ath[0].steps.opponent_contact()
 	return m
 
-func run(m: Match, events: Dictionary, ticks := 140, aim := Vector3(0.6, 0, -5.4), jump_at := -1) -> Dictionary:
+func run(m: Match, events: Dictionary, ticks := 140, aim := 0.2, jump_at := -1) -> Dictionary:
 	var cmd := Command.new()
 	var other := Command.new()
 	var bind := Binder.new(cmd)
@@ -120,7 +120,7 @@ func branch(name: String, btn: String, mod: bool, target: Vector3, feet: Vector3
 	ev[press_t] = list
 	if mod:
 		ev[press_t + 1] = [ev_key(KEY_Q, false)]          # Q may be released straight away: it was read on the press edge
-	var r := run(m, ev, 140, Vector3(0.6, 0, -5.4), (at - 17) if jump else -1)
+	var r := run(m, ev, 140, 0.2, (at - 17) if jump else -1)
 	var row := final_row(m)
 	if row.has("contact_tick") and r.has("swing_at_contact"):
 		check(absf(float(r.swing_at_contact) - Athlete.SWING_FWD) <= Athlete.DT * 1.01, "%s: racket forward stroke ends on the contact tick (swing_t %.4f vs %.4f)" % [name, r.swing_at_contact, Athlete.SWING_FWD])
@@ -189,7 +189,7 @@ func test_serves() -> void:
 		var cmd := Command.new()
 		var other := Command.new()
 		var bind := Binder.new(cmd)
-		cmd.aim = Vector3(1.0, 0, -5.0)
+		cmd.aim = 0.35
 		var counts := [0, 0]
 		m.tossed.connect(func(_i): counts[0] += 1)
 		m.hit.connect(func(_i, _k, _s, _q, _a): counts[1] += 1)
@@ -294,18 +294,18 @@ func test_awkward() -> void:
 	check(not dup, "no press id logs the same final state twice")
 
 func test_downgrade_is_reported_as_what_happened() -> void:
-	# E asks for a smash where the angle cannot clear the net: it still flies as a smash and hits NET.
-	var m := scene(Vector3(0.18, 1.9, 3.0), Vector3(0, 0, 3.42), Vector3(0, -3, 3), 22, false)
+	# E asks for a smash from very deep: it flies as a smash along a line that clears, eased off, never re-picked.
+	var m := scene(Vector3(0.18, 1.9, 7.4), Vector3(0, 0, 7.82), Vector3(0, -3, 3), 22, false)
 	var told := []
 	var kinds := []
 	m.press_outcome.connect(func(p, code, info): if code == "hit": told.append(info))
 	m.hit.connect(func(i, k, s, q, at): kinds.append(k))
-	run(m, {6: click("attack")}, 240, Vector3(-3.2, 0, 0))
+	run(m, {6: click("attack")}, 240)
 	var row := final_row(m)
-	check(row.get("wanted", "") == "smash" and row.get("kind", "") == "smash" and row.get("clean", true) == false, "attack asked smash, flew smash with clean=false (%s -> %s, clean=%s)" % [row.get("wanted", ""), row.get("kind", ""), str(row.get("clean", ""))])
+	check(row.get("wanted", "") == "smash" and row.get("kind", "") == "smash", "attack asked smash, flew smash (%s -> %s)" % [row.get("wanted", ""), row.get("kind", "")])
 	check(kinds == ["smash"] and m.stats.smash[0] == 1, "hit signal says smash and the smash counter increments")
 	var shown := Outcome.hit_label(told[0]) if told.size() > 0 else "-"
-	check(m.message == "NET" and told.size() == 1 and shown == "Đập", "result is NET and practice label says Đập (%s, %s)" % [m.message, shown])
+	check(told.size() == 1 and shown == "Đập", "the practice label says Đập (%s)" % shown)
 
 func test_labels() -> void:
 	var cases := [

@@ -42,7 +42,7 @@ func defend(at: int, hit: String, recv_x := 0.3, mod := false) -> Dictionary:
 	var m := smash_scene(recv_x)
 	var h := Command.new()
 	var o := Command.new()
-	h.aim = Vector3(1.5, 0, -4.5 * K)
+	h.aim = 0.5
 	var contacts := 0
 	var res := {"hit": false, "tick": -1, "kind": "", "m": m}
 	for t in 120:
@@ -117,7 +117,7 @@ func test_serve() -> void:
 	var o := Command.new()
 	for i in 90:
 		m.tick(h, o)
-	h.aim = Vector3(m.serve_target_sign * 1.3, 0, -3.0)
+	h.aim = 0.0
 	h.hit = "soft"
 	m.tick(h, o)
 	h.clear_pulses()
@@ -147,7 +147,7 @@ func test_serve() -> void:
 			var sv: Command = [c0, c1][first]
 			for i in 90:
 				s.tick(c0, c1)
-			sv.aim = Vector3(s.serve_target_sign * 1.5, 0, -s.ath[first].side * 4.0)
+			sv.aim = 0.0
 			sv.hit = cmdn
 			s.tick(c0, c1)
 			sv.clear_pulses()

@@ -8,6 +8,7 @@ const Match = preload("res://src/match_sim.gd")
 const Court = preload("res://src/court.gd")
 const Shots = preload("res://src/shots.gd")
 const Rig = preload("res://src/rig.gd")
+const Stroke = preload("res://src/stroke.gd")
 const DT := Flight.DT
 const JUMP_RUN_SPEED := 5.9   # m/s the jump-smash decision assumes it can cover ground at
 const DIVE_REACH := 3.2       # metres a dive can still make up
@@ -18,7 +19,7 @@ const LEFT_OPEN := 4.5         # metres from every one of those spots at which y
 const SERVE_REACTION := 0.17   # seconds: receivers watch the server's toss, not a mid-rally surprise
 
 ## reaction  seconds before it starts moving after you hit          speed   share of top speed it uses
-## err       placement noise (metres)                                 smash   chance to commit to a jump smash
+## err       timing noise of its press                                smash   chance to commit to a jump smash
 ## attack    chance to pick an attacking shot (drive/kill/push/smash) dive    willingness to dive for a save
 ## tricks    chance of drop / net shots
 ## tactics   reads how deep you stand (drop when you hang back, over your head when you crowd the net)
@@ -30,11 +31,6 @@ const LEVELS := {
 	"hard": {"reaction": 0.17, "speed": 0.96, "err": 0.4, "hand": 0.6, "smash": 0.65, "attack": 0.5, "dive": 0.6, "tricks": 0.25, "tactics": true},
 	"novice": {"reaction": 0.38, "speed": 0.8, "err": 1.3, "hand": 1.05, "smash": 0.1, "attack": 0.1, "dive": 0.1, "tricks": 0.15, "tactics": false},
 }
-const AIM_DEPTH := {
-	"clear": 6.15, "lift": 5.88, "drop": 1.52, "net": 0.81, "block": 2.10,
-	"push": 3.55, "drive": 5.55, "kill": 2.20, "smash": 4.85, "short_smash": 4.19,
-}
-
 var i := 1
 var cfg: Dictionary = LEVELS["medium"]
 var cmd := Command.new()
@@ -48,7 +44,7 @@ var plan_p := Vector3.ZERO
 var planned := false
 var plan_v := Vector3.ZERO
 var plan_kind := "clear"
-var aim_goal := Vector3.ZERO
+var aim_goal := 0.0      # sideways, as Command.aim
 var _dive_decided_flight := -1
 var _landings: Array[Vector3] = []   # where its last few shots of this rally came down
 var _seen_flight := -1
@@ -135,10 +131,10 @@ func _roll_jump(m: Match) -> bool:
 		_jump_ok = rng.randf() < cfg.smash
 	return _jump_ok
 
-## Decide what to play and where. The kind only picks which of the three presses is sent.
+## Decide what to play and which way. The kind only picks which of the three presses is sent; how deep
+## the shot goes is the stroke's business, as it is for the player.
 func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 	var side := a.side
-	var err: float = cfg.err
 	var hand: float = cfg.hand
 	var ox := o.pos.x
 	var wide := Court.HALF_W + Rig.AIM_OUT
@@ -146,7 +142,6 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 	tx = clampf(tx + rng.randf_range(-hand, hand), -wide, wide)
 	var depth := absf(o.pos.z) / Court.HALF_L          # 1 = opponent on the baseline
 	var opp_deep := depth > 0.45
-	var opp_net := depth < 0.4
 	var h := plan_p.y
 	var dn := absf(plan_p.z)
 	var airborne := mode == "jump"
@@ -155,76 +150,43 @@ func _choose_shot(m: Match, a: Athlete, o: Athlete) -> void:
 	var trick: float = cfg.tricks
 	var r := rng.randf()
 	var kind := "clear"
-	var t := 0.82
 	if fast and h < Shots.HIGH + 0.1:
 		kind = "lift" if (r < 0.6 or atk <= 0.0) else "block"
-		t = 0.9 if kind == "lift" else 0.2
 	elif airborne:
-		if r < 0.6:
-			kind = "smash"
-			t = 0.9 if opp_net else rng.randf_range(0.25, 0.6)
-		elif r < 0.85:
-			kind = "short_smash"
-			t = rng.randf_range(0.2, 0.55)
-		else:
-			kind = "drop"
-			t = rng.randf_range(0.1, 0.5)
+		kind = "smash" if r < 0.85 else "drop"
 	elif dn < Shots.NET_ZONE and h > Court.NET_H + 0.1 and h >= 1.25:
-		if r < atk:
-			kind = "kill"
-			t = rng.randf_range(0.0, 0.5)
-		else:
-			kind = "net"
-			t = rng.randf_range(0.0, 0.6)
+		kind = "kill" if r < atk else "net"
 	elif h < 1.05:
 		if dn < 3.0 * Court.K and r < trick:
 			kind = "net"
-			t = rng.randf_range(0.0, 0.6)
 		elif dn < 3.0 * Court.K and r < trick + atk * 0.5:
 			kind = "push"
-			t = rng.randf_range(0.5, 1.0)
 		else:
 			kind = "lift"
-			t = rng.randf_range(0.55, 1.0)
 	elif h < Shots.HIGH:
 		if opp_deep and r < trick:
 			kind = "drop"
-			t = rng.randf_range(0.0, 0.7)
 		elif r < trick + atk * 0.5:
 			kind = "drive"
-			t = rng.randf_range(0.4, 1.0)
-		else:
-			kind = "clear"
-			t = rng.randf_range(0.4, 1.0)
 	else:
 		if r < atk * 0.7:
 			kind = "smash"
-			t = 0.9 if opp_net else rng.randf_range(0.25, 0.6)
 		elif opp_deep and r < atk * 0.7 + trick:
 			kind = "drop"
-			t = rng.randf_range(0.0, 0.7)
-		else:
-			kind = "clear"
-			t = rng.randf_range(0.4, 1.0)
 	# two-beat play, on top of the stroke chosen above; not while defending, jumping or putting it away
 	if cfg.tactics and not airborne and not (fast and h < Shots.HIGH + 0.1) and not kind in ["smash", "kill"]:
 		var away := -signf(ox) if absf(ox) > 0.3 else signf(tx)
 		if depth > PLAYS_DEEP and rng.randf() < minf(1.0, trick * 2.0):
 			kind = "drop"
-			t = rng.randf_range(0.0, 0.35)
 			var cross := -signf(plan_p.x) if absf(plan_p.x) > 0.3 else away
 			tx = clampf(cross * 0.75 * Court.HALF_W + rng.randf_range(-hand, hand), -wide, wide)
 		elif depth < PLAYS_UP and rng.randf() < minf(1.0, atk * 1.5):
 			kind = "push" if dn < Shots.NET_ZONE and h < Shots.HIGH else "clear"
-			t = rng.randf_range(0.8, 1.0)
 			tx = clampf(away * 0.75 * Court.HALF_W + rng.randf_range(-hand, hand), -wide, wide)
-	t = clampf(t + rng.randf_range(-err, err) * 0.18, 0.0, 1.0)
 	plan_kind = kind
-	var ay := (lerpf(0.6, Court.HALF_L - 0.4, t) - 3.35 * Court.K) / (3.35 * Court.K)
-	var z := minf((float(AIM_DEPTH[kind]) + ay * (0.24 if kind == "net" else 0.78)) * Court.K, Court.HALF_L - 0.45) + rng.randf_range(-hand, hand) * 0.5
-	aim_goal = Vector3(tx, 0.0, -side * maxf(z, 0.3))
-	if cfg.tactics and _corner_is_worn_out(signf(aim_goal.x), o.pos):
-		aim_goal.x = -aim_goal.x
+	aim_goal = clampf(tx * side / (Court.HALF_W - 0.10), -1.0, 1.0)      # the same range a player has
+	if cfg.tactics and _corner_is_worn_out(signf(aim_goal * side), o.pos):
+		aim_goal = -aim_goal
 
 ## Note where its own shot is really going to land: the stroke, not the aim, decides how deep.
 func _watch_shot(m: Match) -> void:
@@ -257,7 +219,7 @@ func _corner_is_worn_out(x_side: float, you: Vector3) -> bool:
 const INTENT := {
 	"clear": "safe", "lift": "safe", "serve_long": "safe",
 	"drop": "soft", "net": "soft", "block": "soft", "serve_short": "soft",
-	"smash": "attack", "short_smash": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
+	"smash": "attack", "half_smash": "attack", "kill": "attack", "drive": "attack", "push": "attack",
 }
 var _pressed_flight := -1
 var _cord_flight := -1
@@ -296,7 +258,8 @@ func _serve(m: Match, a: Athlete) -> void:
 		if wait <= 0.0 and m.timer <= 0.0:
 			var short := rng.randf() < 0.55
 			_serve_intent = "soft" if short else "safe"
-			aim_goal = Vector3(m.serve_target_sign * rng.randf_range(0.8, 2.0), 0.0, -side * (Court.SHORT + 0.3 if short else Court.HALF_L - 0.4))
+			var box := Stroke.serve_box(int(signf(a.pos.x * side)))
+			aim_goal = remap(m.serve_target_sign * rng.randf_range(0.8, 2.0) * side, box.x, box.y, -1.0, 1.0)
 			cmd.aim = aim_goal
 			cmd.hit = _serve_intent     # first press: toss
 			stage = 1

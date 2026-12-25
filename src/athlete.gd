@@ -26,7 +26,7 @@ var last_kind := ""
 var last_quality := 1.0
 var last_stroke := "fore"
 # for visuals
-var aim := Vector3.ZERO
+var aim := 0.0
 var prev_pos := Vector3.ZERO
 var stride := 0.0
 var split := 0.0              # opponent-just-hit "split step"

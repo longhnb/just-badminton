@@ -59,12 +59,6 @@ func entries() -> Array:
 			out.append(JSON.parse_string(line))
 	return out
 
-func tap_r() -> void:
-	key(KEY_R, true)
-	await ticks(2)
-	key(KEY_R, false)
-	await ticks(2)
-
 func wait_ms(ms: int) -> void:
 	var t := Time.get_ticks_msec()
 	while Time.get_ticks_msec() < t + ms:
@@ -149,26 +143,7 @@ func _run() -> void:
 		check("scene instance", r.get("scene_instance_id") == str(game.get_instance_id()), str(r.get("scene_instance_id")))
 		check("phases", r.get("previous_phase") == old_phase and r.get("new_phase") == "SERVE", "%s -> %s" % [r.get("previous_phase"), r.get("new_phase")])
 
-	# 3. there is no restart key: R changes nothing and logs nothing, mid-match, paused or at the end
-	await start_match(4, 4)
-	m = game.m
-	before = entries().size()
-	await tap_r()
-	await tap_r()
-	key(KEY_P, true); key(KEY_P, false)
-	await ticks(4)
-	await tap_r()
-	await tap_r()
-	check("R keeps the running match", game.m == m and game.m.score == [4, 4] and game.state == game.State.PAUSE, str(game.m.score))
-	await start_match(10, 0)
-	game.m.award(0, "IN")
-	await ticks(4)
-	m = game.m
-	await tap_r()
-	check("R keeps the finished match", game.m == m and game.m.score == [11, 0], str(game.m.score))
-	check("R logs no reset", entries().slice(before).all(func(e): return e.get("reset_reason") == "api"), str(entries().slice(before)))
-
-	# 4. the end screen buttons still work and are named
+	# 3. the end screen buttons still work and are named
 	for b in [["play_button", Vector2(640, 482)], ["menu_button", Vector2(640, 552)]]:
 		game.points = 11             # not whatever this machine has saved in settings.cfg
 		await start_match(10, 0)

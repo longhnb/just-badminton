@@ -45,7 +45,7 @@ func test_serve_flow() -> void:
 	var h := idle()
 	tick(m, h, null, 90)                      # wait out the intro timer
 	check(m.phase == Match.Phase.SERVE, "serve: still waiting for toss")
-	h.aim = Vector3(m.serve_target_sign * 1.3, 0, -3.0)
+	h.aim = 0.4
 	h.hit = "soft"
 	tick(m, h)
 	check(m.phase == Match.Phase.TOSS, "serve: first press tosses")
@@ -66,16 +66,17 @@ func test_serve_flow() -> void:
 			break
 	check(done and m.score[0] == 1, "serve: valid short serve awards point when unreturned %s" % str(m.score))
 
-func test_wrong_diagonal_is_corrected() -> void:
-	# smart aim: pointing the cursor at the wrong service box still produces a legal serve
-	var m := watch(Match.new(11, 0))
-	var h := idle()
-	tick(m, h, null, 90)
-	h.aim = Vector3(-m.serve_target_sign * 1.3, 0, -3.0)
-	serve_short(m, h)
-	for i in 600:
-		tick(m, h)
-	check(m.score[0] == 1 and last_reason == "SERVICE IN", "wrong-diagonal cursor still gives a legal serve: " + last_reason)
+func test_full_serve_aim_stays_in_the_box() -> void:
+	# the serve aim spans the diagonal box only: pushed all the way either way it is still legal
+	for aim: float in [-1.0, 1.0]:
+		var m := watch(Match.new(11, 0))
+		var h := idle()
+		tick(m, h, null, 90)
+		h.aim = aim
+		serve_short(m, h)
+		for i in 600:
+			tick(m, h)
+		check(m.score[0] == 1 and last_reason == "SERVICE IN", "serve aim %.0f is a legal serve: %s" % [aim, last_reason])
 
 func test_rules() -> void:
 	# net fault
@@ -307,7 +308,7 @@ func _initialize() -> void:
 func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	test_serve_flow()
-	test_wrong_diagonal_is_corrected()
+	test_full_serve_aim_stays_in_the_box()
 	test_rules()
 	test_strokes_and_labels()
 	test_court_scale()

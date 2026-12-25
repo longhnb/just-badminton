@@ -1,0 +1,13 @@
+variant,passed,of,failed_suites,cases
+s1_baseline,12,12,,14/24
+s2a_depth,10,12,paths regressions,14/24
+s2b_no_downgrade,10,12,paths regressions,14/24
+s2c_pace,10,12,paths regressions,14/24
+s2d_clearance,9,12,dive paths regressions,14/24
+s3_reach,9,12,dive paths regressions,14/24
+s4_error_touch,8,12,accept dive paths regressions,14/24
+s5a_error_power,8,12,accept dive paths regressions,14/24
+s5b_error_all,8,12,accept dive paths regressions,14/24
+s7_aim,8,12,accept dive paths regressions,14/24
+s8_cost,8,12,accept dive paths regressions,14/24
+c_baseline_aim,12,12,,14/24

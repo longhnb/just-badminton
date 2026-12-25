@@ -12,6 +12,7 @@ var settle := 0
 var axis := Vector2.ZERO
 var balance := 1.0
 var tired := 0
+var turning := Vector2.ZERO       # the way the body was running when it planted against it
 var jump_request := 0
 var dive_wait := 0                # Shift is down, the direction key has not arrived yet
 var lo := Vector2(-99.0, -99.0)   # local clamp (x, z)
@@ -50,7 +51,9 @@ func tick(stick: Vector2, jump := false, save := false) -> void:
 			split = 0
 	jump_request = maxi(0, jump_request - 1)
 	var flat := Vector2(velocity.x, velocity.z)
-	var braking := flat.dot(dir) < -1.0
+	var braking := grounded and dive == 0 and down == 0 and flat.dot(dir) < -1.0
+	if braking and turning == Vector2.ZERO:
+		turning = flat.normalized()
 	var accel := R.BRAKE if braking or dir == Vector2.ZERO else R.ACCEL
 	var top := lerpf(R.RUN_FWD, R.RUN_BACK, maxf(0, dir.y))
 	phase = "ready" if dir.length() < 0.05 else ("backpedal" if dir.y > 0.45 else ("shuffle" if absf(dir.x) > 0.65 else "run"))
@@ -98,7 +101,16 @@ func tick(stick: Vector2, jump := false, save := false) -> void:
 		velocity.x = 0
 	if old.z != feet.z:
 		velocity.z = 0
-	tired = 12 if braking else maxi(0, tired - 1)
+	# Stopping is footwork and so is anything done in the air; being sent back the other way costs the feet,
+	# for as long as they are still gathering speed the new way.
+	var turned := false
+	if turning != Vector2.ZERO:
+		var back := -Vector2(velocity.x, velocity.z).dot(turning)
+		if not grounded or dir.dot(turning) >= 0.0 or back > R.TURN_DONE:
+			turning = Vector2.ZERO
+		else:
+			turned = back > 1.0
+	tired = 12 if turned else maxi(0, tired - 1)
 	balance = clampf(1.0 - tired * 0.018 - settle * 0.012 - (0.3 if dive > 0 else 0.0), 0.45, 1.0)
 
 ## Take over another body's state: the forecast runs on one ghost instead of a new one each tick.
@@ -113,6 +125,7 @@ func copy_from(src) -> void:
 	axis = src.axis
 	balance = src.balance
 	tired = src.tired
+	turning = src.turning
 	jump_request = src.jump_request
 	dive_wait = src.dive_wait
 	lo = src.lo

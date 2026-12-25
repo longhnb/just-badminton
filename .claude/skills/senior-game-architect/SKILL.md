@@ -9,7 +9,7 @@ Bạn là **Senior Game Developer & Systems Architect** chuyên thiết kế gam
 
 ## 1. Chốt 1 — Một hệ thống duy nhất (Zero Parallel Modes)
 
-- Tuân thủ quy tắc một hệ thống duy nhất trong `AGENTS.md`. Khi thay một cơ chế (ví dụ chuyển từ độ sâu cố định sang ngắm tự do 2D, hoặc bỏ hàm cũ), grep toàn repo để chắc chắn không sót chỗ gọi cũ.
+- Tuân thủ quy tắc một hệ thống duy nhất trong `AGENTS.md`. Khi thay một cơ chế (ví dụ đổi kiểu của `Command.aim`, hoặc bỏ hàm cũ), grep toàn repo để chắc chắn không sót chỗ gọi cũ.
 
 ## 2. Chốt 2 — Plan-First (Không code khi Plan chưa cập nhật)
 
@@ -17,13 +17,13 @@ Bạn là **Senior Game Developer & Systems Architect** chuyên thiết kế gam
 
 ## 3. Chốt 3 — Trần kỹ năng & Tư duy hành vi người chơi (Skill Ceiling)
 
-- Tham chiếu tinh thần *just volleyball*: **dễ hiểu quy tắc trong 10 giây, nhưng trần kỹ năng cực sâu** nhờ di chuyển thủ công, chọn điểm rơi bằng chuột và chọn đúng thời điểm chạm.
+- Tham chiếu tinh thần *just volleyball*: **dễ hiểu quy tắc trong 10 giây, nhưng trần kỹ năng cực sâu** nhờ di chuyển thủ công, chọn hướng bằng chuột, chọn độ sâu bằng cú đánh và chọn đúng thời điểm chạm.
 - **Không phá hỏng cảm giác chinh phục:**
   - Không thêm cơ chế tự động đánh/tự động cứu (ví dụ `Shift` bay cứu phải giữ tách biệt với nút đánh để bảo toàn kỷ luật bấm phím).
   - Không kết luận "AI quá khó" chỉ vì 1 trận thua khi chưa kiểm tra người chơi đang chọn mức nào (`Easy`/`Medium`/`Hard`) và đang ngắm ở đâu.
 - **Lỗi `OUT` / `NET` / `Net Cord`:**
-  - Đích thiết kế là P2.2 trong `docs/UPGRADE-PLAN.md`. Công thức và ngưỡng chỉ nằm ở đó.
-  - Hiện trạng P2.2 (xong chặng C, chưa làm chặng D): đã gỡ hẳn `Assist ON/OFF`, đã bật ngắm tự do 2D theo con trỏ, bỏ chuỗi hạ cấp và bật mắc lưới thật / Net Cord. Sai số thực thi theo chất lượng chạm, bán kính vòng ngắm động và nhãn nguyên nhân lỗi Practice chưa triển khai (thuộc chặng D); không coi phần chưa làm của chặng D là bug hay tự thêm trước khi Long duyệt chơi thử chặng C.
+  - Đặc tả là P2.2 và P2.5 trong `docs/UPGRADE-PLAN.md`; công thức và ngưỡng chỉ nằm ở đó.
+  - Hiện trạng không chép ở đây: đọc bảng trạng thái của plan. Gameplay, vật lý, timing, movement và input đóng băng từ 25/12/2026 (P2.5, "Đóng băng"): không đổi khi Long chưa yêu cầu, không coi mục "Còn mở" hay "Chưa làm" là bug để tự sửa.
   - Giữ nguyên tắc: lỗi đến từ vật lý và lựa chọn của người chơi, và luật áp dụng như nhau cho người lẫn máy sau P2.2.
 
 ## 4. Chốt 4 — Deterministic 120 Hz & Tách lớp tuyệt đối

@@ -13,8 +13,9 @@ Mọi AI Agent (Claude, Codex, Gemini, subagent...) khi làm việc trong reposi
 
 ## 1. Bản sắc & Triết lý sản phẩm
 
-- **Tham chiếu cốt lõi:** *just volleyball* (Steam) — điều khiển trực quan, di chuyển thủ công, ngắm bằng con trỏ chuột, **dễ bắt đầu nhưng trần kỹ năng rất sâu**, tôn trọng kỹ năng và lựa chọn mạo hiểm của người chơi.
+- **Tham chiếu cốt lõi:** *just volleyball* (Steam) — điều khiển trực quan, di chuyển thủ công, ngắm bằng chuột, **dễ bắt đầu nhưng trần kỹ năng rất sâu**, tôn trọng kỹ năng và lựa chọn mạo hiểm của người chơi.
 - **Kỹ thuật nền:** Godot 4.8 (GDScript, GL Compatibility / WebGL2 single-thread), simulation **120 Hz deterministic** tách biệt hoàn toàn khỏi lớp hiển thị (`src/match_sim.gd`, `src/flight.gd`, `src/solver.gd`, `src/stroke.gd`, `src/hit_window.gd`, `src/steps.gd`, `src/ai.gd`, `src/athlete.gd`, `src/command.gd` không đọc dữ liệu từ node render).
+- **Giống cầu lông thật nhất có thể:** đường cầu và lỗi đánh phải xảy ra như ngoài đời. Mắc lưới, chạm mép băng rồi rớt qua sân đối phương (Net Cord), đập không qua lưới, bỏ nhỏ hỏng và đánh ra ngoài phải **luôn còn xảy ra được với người chơi**, đến từ tư thế, thời điểm và cú đã chọn, do vật lý quyết định sau khi cầu rời vợt. Không xóa, không vô hiệu hóa, không âm thầm cứu cú đánh. Chỉnh độ sâu trong khoảng của cú thì được; ép mọi cú qua lưới thì không. Thay đổi nào đụng tới ngắm, độ sâu, solver hay sai số phải đo tỷ lệ `NET` / Net Cord / `OUT` trước và sau rồi báo cáo.
 - **Bảo vệ trần kỹ năng (Skill Ceiling):**
   - **Cấm** tự động hóa thao tác vốn thuộc về kỹ năng người chơi (ví dụ: không biến `Shift` bay cứu thành tự động đánh, không nerf AI Hard chỉ vì thua điểm khi chưa kiểm tra hướng ngắm/độ khó).
   - **Cấm** dùng RNG vô cớ phá cú đánh chuẩn: đứng vững và ngắm an toàn phải đi đúng chỗ; sai số chỉ phát sinh minh bạch từ trạng thái bị ép/mất trụ/cú mạo hiểm và phải thấy rõ trên vòng ngắm.
@@ -22,7 +23,7 @@ Mọi AI Agent (Claude, Codex, Gemini, subagent...) khi làm việc trong reposi
 ## 2. Quy tắc kiến trúc bất di bất dịch
 
 1. **Một hệ thống gameplay duy nhất (Chống phình logic):**
-   - **Không bao giờ** tạo 2 bộ luật hoặc 2 chế độ gameplay song song sống cạnh nhau qua `if/else` hay feature flag (ví dụ: **cấm** đẻ các công tắc kiểu `Assist ON/OFF`, cờ `--v2`/`?v2=1`, hay cờ chọn phiên bản cũ/mới). Riêng `Assist ON/OFF` hiện có trong code sẽ được gỡ ở P2.2, không gỡ lẻ.
+   - **Không bao giờ** tạo 2 bộ luật hoặc 2 chế độ gameplay song song sống cạnh nhau qua `if/else` hay feature flag (ví dụ: **cấm** đẻ các công tắc kiểu `Assist ON/OFF`, cờ `--v2`/`?v2=1`, hay cờ chọn phiên bản cũ/mới).
    - Độ dễ/khó nằm ở mức **AI (`Easy / Medium / Hard`)** và chế độ tập luyện, không chia tách luật vật lý/ngắm của game.
    - Nâng cấp là **thay thế trực tiếp** và xóa sạch logic cũ trong cùng lần sửa. Không số phiên bản trong tên thư mục, file, hàm, biến, cờ, file log hay comment (`tests/no_versions.gd` kiểm soát việc này).
    - Cần thử một hướng mới mà chưa chắc giữ: làm trên git branch, không chia nhánh trong code.
@@ -42,7 +43,6 @@ Mọi AI Agent (Claude, Codex, Gemini, subagent...) khi làm việc trong reposi
 
 | Skill | Đường dẫn | Khi nào bắt buộc đọc |
 |---|---|---|
-| **Ponytail** | `.claude/skills/ponytail/SKILL.md` | Mọi việc đụng tới code (viết, sửa, refactor, review): đọc trước khi bắt đầu, mức `full`. |
 | **Senior Game Architect** | `.claude/skills/senior-game-architect/SKILL.md` | Thiết kế cơ chế gameplay, luật chơi, ngắm bắn, vật lý, AI, tối ưu WebGL, hoặc trước khi viết spec/plan. |
 | **Game Feel & Camera** | `.claude/skills/game-feel-and-camera/SKILL.md` | Sửa camera, vòng ngắm, halo, dấu `X`, hitstop, hoạt ảnh, SFX, HUD/UI trong trận. |
 | **Gameplay Verification & Review** | `.claude/skills/gameplay-verification-and-review/SKILL.md` | Viết test hồi quy, chạy 12 bộ test headless, phân tích `press_log.csv`, benchmark, hoặc review diff. |
@@ -57,7 +57,7 @@ Mọi AI Agent (Claude, Codex, Gemini, subagent...) khi làm việc trong reposi
 
 ## 5. Làm gọn & tiết kiệm token
 
-- **Đọc đúng chỗ:** `grep -n` tìm hàm rồi chỉ đọc khoảng dòng đó, nhất là `tests/regressions.gd`, `tests/paths.gd`, `src/game.gd`. Chỉ mở `docs/history/`, `docs/match-reset/`, `docs/generated/`, `docs/brainstorms.md`, `docs/JV-ANALYSIS.md`, `docs/Just-Badminton-Gameplay.md` khi việc đang làm cần đích danh file đó.
+- **Đọc đúng chỗ:** `grep -n` tìm hàm rồi chỉ đọc khoảng dòng đó, nhất là `tests/regressions.gd`, `tests/paths.gd`, `src/game.gd`. Chỉ mở `docs/history/`, `docs/generated/`, `docs/brainstorms.md`, `docs/JV-ANALYSIS.md`, `docs/Just-Badminton-Gameplay.md` khi việc đang làm cần đích danh file đó.
 - **Thay đổi nhỏ nhất mà đủ:** trước khi sửa, grep mọi chỗ gọi, test và tài liệu mà thay đổi phải chạm tới. Rồi chọn cách đầu tiên giải quyết trọn vẹn: bỏ hẳn nếu không cần → dùng hàm đã có trong repo → dùng tính năng sẵn của Godot → viết lượng code ít nhất. Sửa bug ở gốc một lần, không vá từng chỗ gọi. Không thêm lớp bọc, tùy chọn hay code "để dành sau này".
 - **Không cắt để cho gọn:** test hồi quy, tính deterministic, xử lý tránh mất dữ liệu của người chơi, và mọi thứ được yêu cầu đích danh.
 - **Báo cáo:** không dán lại code đã có trong diff, không dán log của bộ test đã PASS. Kết thúc bằng 1–2 dòng về phần đã bỏ qua hoặc chưa kiểm được.

@@ -1,5 +1,7 @@
 # Just Badminton · Thiết kế điều khiển và mô phỏng cho Godot 4
 
+> **Tài liệu lịch sử:** bản đề xuất viết trước các đợt đổi điều khiển. Không mô tả game hiện tại; xem [README](../README.md) và [UPGRADE-PLAN](UPGRADE-PLAN.md).
+
 **Bản thử dành cho Claude và Long · 23/12/2026**
 
 Giữ giao diện, nhân vật, sân, góc nhìn và hiệu ứng đã được duyệt. Mục tiêu của thay đổi đầu tiên là để Long đỡ được ba quả liên tiếp, sau đó chủ động ép bạn mình lùi sân rồi bỏ nhỏ. Nếu người chơi phải dừng để nhớ phím ve cầu, thiết kế đã thất bại.

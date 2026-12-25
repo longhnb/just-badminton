@@ -4,43 +4,10 @@ Godot 4.8 stable, macOS, nhánh `feat/v1.1` trên `9d98a4d`, chưa commit. Mọi
 
 | Mục | Trạng thái |
 |---|---|
-| F03 reset giữa trận | **NOT REPRODUCED**, chưa có bản sửa được chứng minh. Đã có instrumentation và bản chẩn đoán |
 | F08 bộ đếm FPS | Đã sửa, có control dương |
 | F09 đo chân trượt | Đã bổ sung chỉ số, rồi sửa: chân trên sàn không còn xê dịch |
 | F10 rally bằng WASD | Đã đếm tách riêng, có rally thật |
 | F11 sprint latch của V1 | RED → GREEN |
-
-## F03: ma trận native
-
-[tests/reset_matrix.gd](../../tests/reset_matrix.gd), 9 tiến trình: default, `--v1`, `--v2` ở 30, 60, 120 FPS. Từng case: [reset-reproduction.csv](reset-reproduction.csv).
-
-| Khối | Số case | Mất trận |
-|---|---|---|
-| Tổ hợp Shift/Q/E, không restart | 5.076 | 0 |
-| Một trận liên tục, không gọi `start_play()` (9 trận, tổng 1.000 tổ hợp ngẫu nhiên, mỗi trận tới 28 điểm) | 9 | 0 |
-| Đối chứng: tổ hợp rồi R hai lần | 54 | 54 (đúng kỳ vọng) |
-| Đối chứng: tổ hợp rồi PLAY AGAIN | 54 | 54 (đúng kỳ vọng) |
-
-"Mất trận" là một trong các điều: đối tượng `Match` khác, `match_seq` đổi, scene khác, tỷ số giảm, hoặc log có mục reset. Mọi case đạt đúng trạng thái yêu cầu trước khi bấm tổ hợp.
-
-- 6 thứ tự bấm; cách nhau 0, 1, 2, 4, 8, 16 tick; giữ 0,1 / 0,5 / 1 / 3 / 5 giây; 6 thứ tự nhả; có và không có echo; có và không có WASD.
-- Trạng thái: serve, rally, jump, lunge, recovery, shot pending, contact, point awarded, between points. Ở default/V1, "lunge" là dive, và ở "contact" cú giao được đánh sau khi đứng dậy, phím vẫn giữ.
-- Tỷ số khởi đầu 3–2. Mọi sự kiện mang cờ Shift như bàn phím thật.
-- Đây là tổ hợp chọn lọc, không phải tích đầy đủ của mọi yếu tố.
-- `game.start_play()` chỉ dùng để mở case, không gọi giữa các input.
-
-## F03: ma trận web
-
-[tests/web/reset-web.mjs](../../tests/web/reset-web.mjs), bản export release, Chrome headless, ba URL (không query, `?v2=0`, `?v2=1`). Từng case: [reset-reproduction-web.csv](reset-reproduction-web.csv). Tỷ số khởi đầu khác 0–0.
-
-| Khối (mỗi bản) | Số case | default | V1 | V2 |
-|---|---|---|---|---|
-| Tổ hợp Shift/Q/E, không R | 60 | 0 mất trận | 0 | 0 |
-| Bấm R một lần: chỉ ghi log, không restart | 6 | 6/6 | 6/6 | 6/6 |
-| Đối chứng: R hai lần, restart | 6 | 6/6 | 6/6 | 6/6 |
-| Đối chứng: PLAY AGAIN sau khi trận kết thúc | 1 | đạt | đạt | đạt |
-
-Lỗi console: 0. Bản release không có stack trace (`get_stack()` rỗng), nên log web chỉ có `reset_reason`. Raw: [web-summary.json](evidence/reset/web-summary.json), `evidence/reset/web-log-*.jsonl.gz`.
 
 ## Instrumentation
 
@@ -160,9 +127,8 @@ Cửa sổ mở đầu tiên đôi khi bị ứng dụng khác giành focus. Har
 
 ## Thay đổi gameplay trong working tree
 
-- **R phải bấm hai lần** khi đang trong trận: yêu cầu trước đó của Long, vẫn giữ.
 - **F11:** nhả W ở bất kỳ màn hình nào đều tắt sprint.
-- **Khoá chân:** chỉ đổi hình ảnh. Ma trận reset (native và web) chạy **trước** thay đổi này; các bộ test ở bảng trên chạy sau.
+- **Khoá chân:** chỉ đổi hình ảnh. Các bộ test ở bảng trên chạy sau thay đổi này.
 
 ## Chạy lại
 

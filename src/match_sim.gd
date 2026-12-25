@@ -64,6 +64,7 @@ var press_rec: Array = [{}, {}]   # the accepted, still unresolved press of each
 var flight_kind := "pre_serve"    # what created the current flight
 var flight_presses := [0, 0]      # presses seen from each player during this flight
 var flight_open := false
+var auto_reset := true            # false in practice drills so drill.gd controls the next feed
 
 func _init(points_to_win: int = 21, first_server: int = 0) -> void:
 	target_score = points_to_win
@@ -92,8 +93,6 @@ func reset_serve() -> void:
 	r = ath[1 - server]
 	s.pos = Vector3(lane_x(server), 0.0, Court.SERVE_Z * s.side)
 	r.pos = Vector3(-s.pos.x, 0.0, -s.pos.z)
-	s.aim = Vector3(-s.pos.x, 0, -s.side * 5.0)
-	r.aim = Vector3(r.pos.x, 0, -r.side * 5.0)
 	serve_target_sign = -signf(s.pos.x)
 	shuttle = hand_of(server)
 	prev_shuttle = shuttle       # a jump, not a movement: nothing is drawn gliding here
@@ -186,7 +185,7 @@ func tick(c0: Object, c1: Object) -> void:
 			_play(cmds)
 		Phase.POINT:
 			_fall()
-			if timer <= 0.0:
+			if auto_reset and timer <= 0.0:
 				reset_serve()
 		Phase.OVER:
 			_fall()
@@ -263,12 +262,11 @@ func _landing() -> void:
 		award(1 - last_hitter, "OWN SIDE")
 
 # ------------------------------------------------------------------ presses and strokes
-## What the reticle shows: the target of the stroke a left click would play right now, with Q
-## held or not, at the quality of the body as it stands. With nothing to hit: a clean clear.
-func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
+## What the ring shows: which way `aim` sends the stroke a left click would play right now, with Q
+## held or not, and its name. In a rally the ring stays at mid court: depth is the stroke's business.
+func plan_shot(i: int, aim: float, mod_held := false) -> Dictionary:
 	var a: Athlete = ath[i]
 	var serving := i == server and (phase == Phase.TOSS or phase == Phase.SERVE)
-	var aimp := Rig.aim_point(cursor, a.side)
 	var kind := "clear"
 	var label := ""
 	var service_side := 0
@@ -281,7 +279,8 @@ func plan_shot(i: int, cursor: Vector3, mod_held := false) -> Dictionary:
 		if s.error == "":
 			kind = Stroke.choose("safe", mod_held, s, wins[i].is_fast(Rig.to_local(vel, a.side)), false)
 			label = Shots.label_of(Rig.game_kind(kind), {"FH": "fore", "BH": "back", "ATH": "head"}[s.hand], s.air)
-	var tgt := aimp if service_side == 0 else Stroke.serve_target(kind, Rig.aim_vec(aimp), service_side)
+	var tgt := Stroke.rally_target(aim, Stroke.depth_m(Stroke.RING_DEPTH)) if service_side == 0 \
+		else Stroke.serve_target(kind, aim, service_side)
 	return {"kind": kind, "tgt": Rig.to_local(tgt, a.side), "label": label}
 
 # --- telemetry helpers ---------------------------------------------------------------------------
@@ -391,7 +390,7 @@ func _serve_contact(cmds: Array) -> void:
 		return
 	var p := Rig.to_local(shuttle, a.side)
 	var pose := {"point": p, "q": 1.0, "hand": "FH", "high": false, "air": false, "front": 0.42, "height": p.y, "low": false, "radius": 0.0}
-	var shot := Stroke.launch(pose, serve_cmd, serve_mod, Rig.aim_point(a.aim, a.side), false, int(signf(a.pos.x * a.side)))
+	var shot := Stroke.launch(pose, serve_cmd, serve_mod, a.aim, false, int(signf(a.pos.x * a.side)))
 	if not shot.ok:
 		var why := "serve_" + str(shot.get("reason", ""))
 		_finish_press(server, "miss", why, {"contact_tick": sim_tick, "wanted": shot.get("wanted", "")})
@@ -430,7 +429,7 @@ func _rally_contacts(cmds: Array) -> void:
 				a.swing_charge = 0.0
 				press_rec[i] = _press_record(i, c, w.pressed)
 		var stick := Vector2(c.move.x * side, c.move.y * side).limit_length(1.0)
-		var e: Dictionary = w.tick(sim_tick, flight_id, a.steps, stick, Rig.to_local(shuttle, side), Rig.to_local(vel, side), Rig.aim_point(c.aim, side))
+		var e: Dictionary = w.tick(sim_tick, flight_id, a.steps, stick, Rig.to_local(shuttle, side), Rig.to_local(vel, side), c.aim)
 		if e.state == "locked":
 			_start_swing(a, int(e.plan.at) - sim_tick)
 		elif e.state == "hit":
@@ -468,7 +467,7 @@ func _commit_shot(i: int, e: Dictionary, serving: bool) -> void:
 	_finish_press(i, "hit", "", {
 		"lock_tick": e.locked_at, "contact_tick": e.at, "wanted": e.wanted, "kind": e.kind, "clean": e.get("clean", true),
 		"hand": pose.hand, "q": pose.q, "reach_radius": pose.radius, "reach_error": e.get("reach_error", 0.0),
-		"aim": "%.2f/%.2f" % [e.get("aim_x", 0.0), e.get("aim_y", 0.0)], "landing": "%.2f/%.2f" % [tgt.x * side, tgt.z * side]})
+		"aim": "%.2f" % e.aim, "landing": "%.2f/%.2f" % [tgt.x * side, tgt.z * side]})
 	_end_flight("hit_by_%d" % i, -1)      # closes the flight BEFORE last_hitter changes: the hitter was its receiver
 	_new_flight(e.kind)
 	var stroke: String = {"FH": "fore", "BH": "back", "ATH": "head"}[pose.hand]

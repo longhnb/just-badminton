@@ -24,7 +24,7 @@ bash tools/gate.sh regressions sim    # chỉ vài bộ, dùng trong lúc đang 
 ```
 
 - Mỗi bộ có `HOME` riêng, chạy 4 bộ một lúc. PASS chỉ in dòng tổng kết; FAIL in tên bộ, các dòng lỗi và thư mục log. Mã thoát khác 0 nếu có bộ nào hỏng.
-- `cases` thoát mã 0 miễn là đọc đủ 24 ca, kể cả khi kết quả lệch. Phải đọc con số `"x/24"` và so với trước khi sửa (mốc hiện tại `14/24`). `PASS` của bộ này không chứng minh gì.
+- `cases` chỉ thoát mã 0 khi đủ `34/34` (24 ca của review, trong đó 10 ca ngoài tầm phải bị từ chối, và 10 ca cùng tình huống hạ xuống trong tầm).
 - `paths` và `cases` ghi đè `docs/generated/sample-log.csv` và `shot-cases.csv`; script tự trả lại bản cũ. Muốn cập nhật hai file này thì chạy riêng từng bộ, không qua script.
 - Không chạy `tests/audit/run.sh ... focus` khi chưa hỏi người dùng (vì mở cửa sổ thật và chiếm focus).
 
@@ -41,7 +41,7 @@ Trước khi báo cáo hoàn tất một mốc (P0 / P1 / P2), thực hiện m�
 1. Có chi tiết nào lệch với `docs/UPGRADE-PLAN.md`, hoặc có tự ý thêm mode/flag/task ngoài plan không?
 2. Có còn logic cũ / biến thừa / hàm dư nào chưa xóa sạch không?
 3. Có nguy cơ mất determinism, nuốt input trong hitstop, rò rỉ bộ nhớ mỗi tick, hoặc lỗi ở ca biên (`reset_serve`, `pause`, `focus_out`, `net cord`) không?
-4. `bash tools/gate.sh` có báo `GATE 12/12 PASS` không, và số `x/24` của `cases` có giảm so với trước khi sửa không?
+4. `bash tools/gate.sh` có báo `GATE 12/12 PASS` và `cases` `34/34` không?
 5. Những điểm nào **chưa kiểm chứng được** (ví dụ chưa đo WebGL thật, chưa nghe âm thanh thật, chưa test tay)?
 
 ## 5. Định dạng báo cáo bàn giao
@@ -49,5 +49,5 @@ Trước khi báo cáo hoàn tất một mốc (P0 / P1 / P2), thực hiện m�
 Mọi báo cáo gửi người dùng phải ngắn gọn, thẳng thắn, gồm đúng 4 phần:
 1. **Tóm tắt thay đổi** (bảng mục ↔ file).
 2. **Kết quả review độc lập** (lỗi đã bắt & sửa, và lỗi/nợ kỹ thuật còn mở — nếu có).
-3. **Kết quả 12 bộ test**: dòng `GATE` và số `x/24`, thêm chi tiết cho bộ bị FAIL + số đo/benchmark nếu liên quan.
+3. **Kết quả 12 bộ test**: dòng `GATE` và số `x/34`, thêm chi tiết cho bộ bị FAIL + số đo/benchmark nếu liên quan.
 4. **Checklist test tay 1–2 phút** cho người chơi thật (không bao giờ tự đánh dấu PASS cảm giác chơi thay người dùng).

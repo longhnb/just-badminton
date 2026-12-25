@@ -19,6 +19,8 @@ const Sfx = preload("res://src/sfx.gd")
 const Court = preload("res://src/court.gd")
 const Flight = preload("res://src/flight.gd")
 const Settings = preload("res://src/settings.gd")
+const Game = preload("res://src/game.gd")
+const InputAdapter = preload("res://src/input_map.gd")
 const DT := 1.0 / 120.0
 
 const SWEET := Color("5ff0ff")
@@ -42,6 +44,7 @@ func _initialize() -> void:
 	_run()
 
 func _run() -> void:
+	gameplay_is_frozen()
 	serve_ring_is_where_the_shuttle_lands()
 	cancelled_serve_stays_cancelled()
 	cancel_drops_the_wind_up()
@@ -59,6 +62,7 @@ func _run() -> void:
 	sim_keeps_the_previous_tick()
 	ghost_copy_takes_every_field()
 	solver_shortcuts_change_no_answer()
+	no_shot_leaves_faster_than_its_cap()
 	net_lift_is_quick_and_lands_deep()
 	await camera_keeps_the_player_in_frame()
 	await camera_dollies_out_instead_of_tilting()
@@ -75,16 +79,103 @@ func _run() -> void:
 	net_cord_rolls_over_and_continues()
 	cpu_plays_a_net_cord()
 	cpu_returns_short_serves()
-	free_aim_lands_on_cursor()
-	aiming_outside_lines_goes_out()
-	impossible_smash_flies_as_smash_into_net()
+	depth_follows_the_stroke()
+	contact_quality_alone_moves_nothing()
+	clean_contact_is_the_meant_shot()
+	nominal_paces()
+	soft_strokes_keep_their_tape_margin()
+	aim_past_the_line_is_the_line()
+	cpu_aims_inside_the_lines()
+	braking_is_not_off_balance()
+	lunging_adds_no_pace_to_a_clear_or_lift()
+	a_deep_stroke_can_still_go_long()
+	paced_strokes_are_solved_on_their_own_line()
+	soft_strokes_err_every_way()
+	full_sideways_aim_stays_in()
+	serve_left_is_the_hitters_left()
+	rally_left_is_left_from_both_ends()
+	impossible_block_stays_a_block()
 	half_differs_from_smash_and_nothing_flies_back()
+	drill_perfect_bot_scores_ten()
+	drill_idle_scores_zero()
+	drill_is_deterministic()
+	drill_corners_wrong_button_fails()
+	drill_waits_in_point_before_next_shot()
+	drill_feed_drills_keep_the_rally_aim()
+	drill_zones_and_rules()
 	await game_scene()
 	print("regressions checks=%d failed=%d" % [checks, fails])
 	quit(1 if fails else 0)
 
 # ---------------------------------------------------------------- simulation
 ## A match standing at the first serve, ready for the toss. `server` picks the near or far player.
+## The gameplay Long played and approved on 2026-12-25 (docs/UPGRADE-PLAN.md P2.5). Display, animation and effect
+## work must leave every line here as it is; change one only when Long asks for a gameplay change.
+## A trace is every tick of a seeded CPU match: shuttle, both players, phase and score. CPUs seldom or never play
+## some strokes (kill, half, net cord), so every stroke is also launched from a sound and from strained bodies.
+const FROZEN_MATCHES := [
+	["easy", "hard", 3, "920a4f1f287a98ed"],
+	["medium", "medium", 2, "30be0066d9d7c151"],
+	["hard", "hard", 1, "f23d80931b9044f1"],
+	["easy", "easy", 4, "7461a8316f4f46d7"],       # has OUT and clears
+	["hard", "hard", 30, "d77bc77128a5205a"],      # has NET
+]
+
+const FROZEN_STROKES := "8460f91766943aeb"
+const FROZEN_HITSTOP := [0.032, 0.016, 0.78, 26.0]   # heavy, light, smash quality, fast speed
+
+func match_trace(l0: String, l1: String, seed_value: int) -> String:
+	var m := Match.new(11, 0)
+	var bots := [AI.new(0, l0, seed_value), AI.new(1, l1, seed_value + 5)]
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	var ticks := 0
+	while m.phase != Match.Phase.OVER and ticks < 120 * 60 * 25:
+		m.tick(bots[0].think(m), bots[1].think(m))
+		ticks += 1
+		var a: Vector3 = m.ath[0].pos
+		var b: Vector3 = m.ath[1].pos
+		h.update(PackedFloat32Array([m.shuttle.x, m.shuttle.y, m.shuttle.z, m.vel.x, m.vel.y, m.vel.z,
+			a.x, a.y, a.z, b.x, b.y, b.z, m.phase, m.score[0], m.score[1]]).to_byte_array())
+	return h.finish().hex_encode().left(16)
+
+## front, side, balance, velocity (the near player: -z is forward), height change of the contact
+const BODIES := [[0.42, 0.25, 1.0, Vector3.ZERO, 0.0], [0.0, 0.25, 1.0, Vector3.ZERO, 0.0], [0.95, 0.25, 1.0, Vector3.ZERO, 0.0],
+	[0.42, 0.9, 1.0, Vector3.ZERO, 0.0], [0.42, 0.25, 0.6, Vector3.ZERO, 0.0], [0.42, 0.25, 1.0, Vector3(0, 0, 4.0), 0.0],
+	[0.42, 0.25, 1.0, Vector3(0, 0, -4.0), 0.0], [0.42, 0.25, 1.0, Vector3(3.0, 0, 0), 0.0], [0.42, 0.25, 1.0, Vector3.ZERO, -0.3]]
+
+func stroke_trace() -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	for kind: String in CONTACTS:
+		var c: Array = CONTACTS[kind]
+		for b: Array in BODIES:
+			var pose := posed(c[3] + Vector3(0, b[4], 0), b[0], b[1], b[2], b[3], 0.45 if c[4] else 0.0)
+			for aim: float in [-1.0, 0.0, 1.0]:
+				var shot := Stroke.launch(pose, c[0], c[1], aim, c[2])
+				h.update(var_to_bytes([pose.error, shot.ok, shot.get("kind", ""), shot.get("v", Vector3.ZERO)]))
+	for cmd: String in ["safe", "soft", "attack"]:
+		for aim: float in [-1.0, 0.0, 1.0]:
+			var shot := Stroke.launch(posed(Vector3(0.18, 0.9, 4.08)), cmd, false, aim, false, 1)
+			h.update(var_to_bytes([shot.ok, shot.get("kind", ""), shot.get("v", Vector3.ZERO)]))
+	return h.finish().hex_encode().left(16)
+
+func gameplay_is_frozen() -> void:
+	var strokes := stroke_trace()
+	check(strokes == FROZEN_STROKES, "frozen gameplay: every stroke leaves the racket as approved (trace %s)" % strokes)
+	check([Rig.WINDOW, Rig.WINDOW_ATTACK, Rig.LOCK, Rig.TOL] == [24, 39, 4, 0.115], "frozen: press windows")
+	check([Rig.CORD_BELOW, Rig.CORD_ABOVE, Rig.CORD_PACE] == [0.035, 0.015, 3.5], "frozen: net cord")
+	for f: Array in FROZEN_MATCHES:
+		var got := match_trace(f[0], f[1], f[2])
+		check(got == f[3], "frozen gameplay: %s vs %s plays as approved (trace %s)" % [f[0], f[1], got])
+	# what the player feels but a CPU match never goes through
+	check(ProjectSettings.get_setting("physics/common/physics_ticks_per_second") == 120, "frozen: 120 Hz")
+	check(Game.AIM_SENS == 2.0, "frozen: mouse aim sensitivity")
+	check([Game._hitstop_for("kill", 0.0, 0.0), Game._hitstop_for("smash", 30.0, 1.0), Game._hitstop_for("drive", 30.0, 1.0),
+		Game._hitstop_for("clear", 30.0, 1.0)] == [Game.HITSTOP_HEAVY, Game.HITSTOP_HEAVY, Game.HITSTOP_LIGHT, 0.0]
+		and [Game.HITSTOP_HEAVY, Game.HITSTOP_LIGHT, Game.HITSTOP_SMASH_Q, Game.HITSTOP_FAST] == FROZEN_HITSTOP, "frozen: hitstop")
+	check(InputAdapter.HIT_KEY == {KEY_J: "safe", KEY_K: "soft", KEY_E: "attack"}, "frozen: keyboard strokes J K E")
+
 func at_serve(server := 0) -> Dictionary:
 	var m := Match.new(11, server)
 	m.is_human = [true, true]
@@ -93,9 +184,9 @@ func at_serve(server := 0) -> Dictionary:
 		m.tick(cmds[0], cmds[1])
 	return {"m": m, "cmds": cmds}
 
-func press(g: Dictionary, i: int, cursor: Vector3, hit := "safe") -> void:
+func press(g: Dictionary, i: int, aim: float, hit := "safe") -> void:
 	var c: Command = g.cmds[i]
-	c.aim = cursor
+	c.aim = aim
 	c.hit = hit
 	g.m.tick(g.cmds[0], g.cmds[1])
 	c.clear_pulses()
@@ -106,26 +197,25 @@ func ticks(g: Dictionary, n: int) -> void:
 
 func serve_ring_is_where_the_shuttle_lands() -> void:
 	for server in 2:
-		for cursor_x in [-2.6, -0.1, 0.1, 2.6]:
+		for aim: float in [-1.0, -0.1, 0.1, 1.0]:
 			var g := at_serve(server)
 			var m: Match = g.m
-			var cursor := Vector3(cursor_x, 0.0, -m.ath[server].side * 5.0)
-			press(g, server, cursor)
+			press(g, server, aim)
 			ticks(g, 5)
-			var ring: Vector3 = m.plan_shot(server, cursor).tgt
-			press(g, server, cursor)
+			var ring: Vector3 = m.plan_shot(server, aim).tgt
+			press(g, server, aim)
 			for n in 600:
 				ticks(g, 1)
 				if m.phase == Match.Phase.POINT:
 					break
 			var gap := Vector2(ring.x - m.landed_at.x, ring.z - m.landed_at.z).length()
-			check(gap < 0.25, "serve ring, server %d cursor x %.1f: shuttle lands %.2f m from the ring" % [server, cursor_x, gap])
+			check(gap < 0.25, "serve ring, server %d aim %.1f: shuttle lands %.2f m from the ring" % [server, aim, gap])
 
 func cancelled_serve_stays_cancelled() -> void:
 	var g := at_serve()
 	var m: Match = g.m
-	press(g, 0, Vector3(0, 0, -5))
-	press(g, 0, Vector3(0, 0, -5))
+	press(g, 0, 0.0)
+	press(g, 0, 0.0)
 	m.cancel_pending(0, "pause")
 	for n in 400:
 		ticks(g, 1)
@@ -139,14 +229,14 @@ func cancelled_serve_stays_cancelled() -> void:
 func cancel_drops_the_wind_up() -> void:
 	var g := at_serve(1)
 	var m: Match = g.m
-	press(g, 1, Vector3(0, 0, 5))
+	press(g, 1, 0.0)
 	ticks(g, 5)
-	press(g, 1, Vector3(0, 0, 5))
+	press(g, 1, 0.0)
 	for n in 200:
 		ticks(g, 1)
 		if m.last_hitter == 1:
 			break
-	press(g, 0, Vector3(0, 0, -5))
+	press(g, 0, 0.0)
 	check(m.ath[0].swing_charging, "setup: an early press winds the racket up")
 	m.cancel_pending(0, "pause")
 	check(not m.ath[0].swing_charging and m.ath[0].swing_charge == 0.0 and not m.ath[0].swinging,
@@ -180,11 +270,10 @@ func ring_follows_the_chosen_serve() -> void:
 	for hit in ["soft", "attack"]:
 		var g := at_serve()
 		var m: Match = g.m
-		var cursor := Vector3(2.6, 0.0, -5.0)
-		press(g, 0, cursor, hit)
+		press(g, 0, 0.8, hit)
 		ticks(g, 5)
-		press(g, 0, cursor, hit)
-		var ring: Vector3 = m.plan_shot(0, cursor).tgt
+		press(g, 0, 0.8, hit)
+		var ring: Vector3 = m.plan_shot(0, 0.8).tgt
 		for n in 600:
 			ticks(g, 1)
 			if m.phase == Match.Phase.POINT:
@@ -195,8 +284,8 @@ func ring_follows_the_chosen_serve() -> void:
 func receiver_has_no_serve_ring() -> void:
 	var g := at_serve(1)
 	var m: Match = g.m
-	press(g, 1, Vector3(0, 0, 5))
-	check(m.phase == Match.Phase.TOSS and m.plan_shot(0, Vector3(0, 0, -5)).kind != "high_serve",
+	press(g, 1, 0.0)
+	check(m.phase == Match.Phase.TOSS and m.plan_shot(0, 0.0).kind != "high_serve",
 		"while the opponent tosses, the receiver's ring is not a serve")
 
 func pause_drops_a_waiting_dive() -> void:
@@ -309,7 +398,7 @@ func halo_tells_the_truth() -> void:
 	# the serve: the racket meets the shuttle on the way down, at SERVE_MAX_Y, not on the way up
 	var g := at_serve(0)
 	m = g.m
-	press(g, 0, Vector3(0, 0, -5))
+	press(g, 0, 0.0)
 	ticks(g, 5)
 	check(m.phase == Match.Phase.TOSS and m.vel.y > 0.0 and not ring_of(view, cam, m)[0], "no ring while the toss is still rising")
 	for n in 200:
@@ -352,36 +441,34 @@ func reticle_is_the_stroke_that_will_be_played() -> void:
 				m.shuttle = Rig.to_local(local, a.side)
 				for balance: float in [1.0, 0.7]:
 					a.steps.balance = balance
-					for cx: float in [-3.0, -2.4, -1.0, 0.0, 1.7, 2.9]:
-						for cz: float in [1.0, 4.0, 8.0]:
-							var cursor := Vector3(cx * a.side, 0.0, -cz * a.side)
-							var pose := Stroke.pose(a.steps, local, 1, true)
-							if pose.error != "":
-								continue
-							var shot := Stroke.launch(pose, "safe", false, Rig.aim_point(cursor, a.side), attack)
-							if not shot.ok:
-								continue
-							var ring := Rig.to_local(m.plan_shot(i, cursor).tgt, a.side)
-							var gap: float = ring.distance_to(shot.target)
-							compared += 1
-							worst = maxf(worst, gap)
-							if gap > 1e-4:
-								wrong += 1
-							kinds[shot.kind] = true
+					for k in 18:
+						var aim := -1.0 + k * 2.0 / 17.0
+						var pose := Stroke.pose(a.steps, local, 1, true)
+						if pose.error != "":
+							continue
+						var shot := Stroke.launch(pose, "safe", false, aim, attack)
+						if not shot.ok:
+							continue
+						var ring := Rig.to_local(m.plan_shot(i, aim).tgt, a.side)
+						var gap: float = absf(ring.x - shot.target.x) + absf(ring.z + 3.35 * Court.K)
+						compared += 1
+						worst = maxf(worst, gap)
+						if gap > 1e-4:
+							wrong += 1
+						kinds[shot.kind] = true
 	check(compared > 500 and kinds.size() >= 4, "setup: %d strokes compared, kinds %s" % [compared, str(kinds.keys())])
-	check(wrong == 0, "ring = launch target: %d of %d are off, worst %.2f m" % [wrong, compared, worst])
+	check(wrong == 0, "ring = the stroke's side, at mid court: %d of %d are off, worst %.2f m" % [wrong, compared, worst])
 
-## Q turns an airborne overhead into the half smash: the ring keeps the cursor target and renames it.
+## Q turns an airborne overhead into the half smash: the ring stays where it is and renames it.
 func reticle_shows_the_q_stroke() -> void:
 	var m := receiving()
 	var a: Athlete = m.ath[0]
 	a.steps.feet = Vector3(0.0, 0.5, 2.5)
 	m.shuttle = a.steps.feet + Vector3(0.17, 1.9, -0.3)
-	var cursor := Vector3(1.0, 0.0, -5.0)
-	var plain := m.plan_shot(0, cursor)
-	var held := m.plan_shot(0, cursor, true)
+	var plain := m.plan_shot(0, 0.4)
+	var held := m.plan_shot(0, 0.4, true)
 	check(plain.kind == "jump_smash" and held.kind == "half", "Q held: ring is for the half smash (%s -> %s)" % [plain.kind, held.kind])
-	check(held.tgt.is_equal_approx(plain.tgt) and held.label != plain.label, "Q held keeps the cursor target and renames the ring (%s / %s)" % [plain.label, held.label])
+	check(held.tgt.is_equal_approx(plain.tgt) and held.label != plain.label, "Q held keeps the ring where it is and renames it (%s / %s)" % [plain.label, held.label])
 
 ## The arc under the human follows the real footing: full and green, shorter and yellow after a
 ## hard stop or getting up, red in a dive and while lying, filling as the player rises.
@@ -395,7 +482,14 @@ func foot_arc_shows_the_footing() -> void:
 		st.tick(Vector2.RIGHT)
 	st.tick(Vector2.LEFT)
 	var braking := CourtMarkers.foot_gauge(st)
-	check(braking.ratio < 0.8 and braking.color == UNSTEADY, "hard stop: shorter yellow arc %s" % str(braking))
+	check(braking.ratio == 1.0 and braking.color == STEADY, "braking: still full green %s" % str(braking))
+	var turned := braking
+	for n in 40:
+		st.tick(Vector2.LEFT)
+		var now := CourtMarkers.foot_gauge(st)
+		if now.ratio < turned.ratio:
+			turned = now
+	check(turned.ratio < 0.8 and turned.color == UNSTEADY, "turned round: shorter yellow arc %s" % str(turned))
 
 	st = Steps.new()
 	st.tick(Vector2.LEFT, false, true)
@@ -429,7 +523,7 @@ func foot_arc_shows_the_footing() -> void:
 func sim_keeps_the_previous_tick() -> void:
 	var g := at_serve(0)
 	var m: Match = g.m
-	press(g, 0, Vector3(0, 0, -5))
+	press(g, 0, 0.0)
 	ticks(g, 5)
 	var ball := m.shuttle
 	var body: Vector3 = m.ath[0].pos
@@ -502,7 +596,7 @@ func plain_solve(p: Vector3, target: Vector3, kind: String) -> Dictionary:
 		if slope == top:
 			break
 		slope = minf(top, slope + Solver.STEP / d)
-	var out := Solver.refly(p, target, top)
+	var out := Solver.refly(p, target, top, cap)
 	out["clean"] = false
 	return out
 
@@ -523,6 +617,27 @@ func solver_shortcuts_change_no_answer() -> void:
 			differ.append([kind, p, target])
 	check(made > 200 and made < 550, "setup: a mix of clean and non-clean shots (%d of 600)" % made)
 	check(differ.is_empty(), "solver answers equal the plain search, %d differ %s" % [differ.size(), str(differ.slice(0, 2))])
+
+## A shot with no clean answer is still struck: with the stroke's own pace at most, never more.
+func no_shot_leaves_faster_than_its_cap() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var kinds: Array = Solver.PROFILE.keys()
+	var fastest := {}
+	for i in 1500:
+		var p := Vector3(rng.randf_range(-3.5, 3.5), rng.randf_range(0.1, 3.2), rng.randf_range(0.05, 9.0))
+		var target := Vector3(rng.randf_range(-3.0, 3.0), 0.0, -rng.randf_range(0.45, 8.0))
+		var kind: String = kinds[i % kinds.size()]
+		var over: float = Solver.solve(p, target, kind).v.length() - float(Solver.PROFILE[kind][2])
+		if over > 0.01:
+			fastest[kind] = maxf(fastest.get(kind, 0.0), over)
+	check(fastest.is_empty(), "no stroke is solved faster than its cap, over by %s m/s" % str(fastest))
+	var lift := Solver.solve(Vector3(0.324633, 0.603467, 0.208003), Vector3(-1.338164, 0.0, -6.36), "lift")
+	check(lift.v.length() <= float(Solver.PROFILE.lift[2]) + 0.01, "low lift at the net leaves at %.1f m/s" % lift.v.length())
+	# Q+E from the back line, through the match: what really leaves the racket.
+	var res := rally_strike(Vector3(2.8, 1.85, 8.1), Vector3(2.62, 0.0, 8.5), -1.0, "attack", true)
+	check(res.hit and res.row.get("kind", "") == "half" and res.vel.length() <= float(Solver.PROFILE.half[2]) + 0.01,
+		"half from the back line leaves the racket at %.1f m/s (%s)" % [res.vel.length(), res.row.get("kind", "")])
 
 # ---------------------------------------------------------------- camera
 const HEAD := Vector3(0.0, 1.45, 0.0)      # top of the hair above the feet
@@ -818,7 +933,7 @@ func choices(level: String, p: Vector3, opp: Vector3, v := Vector3(0, -3, -6), m
 		ai.plan_v = v
 		ai.mode = mode
 		ai._choose_shot(m, m.ath[1], m.ath[0])
-		out.append({"kind": ai.plan_kind, "x": ai.aim_goal.x, "depth": absf(ai.aim_goal.z)})
+		out.append({"kind": ai.plan_kind, "x": ai.aim_goal * m.ath[1].side})
 	return out
 
 static func share(rows: Array, cond: Callable) -> float:
@@ -838,10 +953,7 @@ func cpu_reads_your_depth() -> void:
 	check(share(choices("medium", high, back), drop) > 0.18, "medium does so too, less often %.2f" % share(choices("medium", high, back), drop))
 
 	var clears := choices("hard", high, at_net).filter(func(r: Dictionary) -> bool: return r.kind == "clear")
-	var deep := share(clears, func(r: Dictionary) -> bool: return r.depth > Court.HALF_L * 0.9)
-	check(deep > 0.9, "against a player at the net its clears go to the back line %.2f" % deep)
-	check(deeper_when_you_crowd("hard") > 0.04, "deeper than against a player in mid-court %.3f m" % deeper_when_you_crowd("hard"))
-	check(share(clears, func(r: Dictionary) -> bool: return r.x < 0.0) > 0.9, "away from where you stand")
+	check(share(clears, func(r: Dictionary) -> bool: return r.x < 0.0) > 0.9, "against a player at the net its clears go away from where you stand")
 	var from_net := choices("hard", Vector3(1.0, 1.5, -1.0), at_net)
 	var push := share(from_net, func(r: Dictionary) -> bool: return r.kind == "push")
 	check(push > 0.6, "from the net it pushes past you %.2f" % push)
@@ -852,18 +964,6 @@ func cpu_reads_your_depth() -> void:
 	# easy is not made harder
 	var easy := choices("easy", high, back)
 	check(share(easy, drop) < 0.1, "easy does not start dropping %.2f" % share(easy, drop))
-	check(absf(deeper_when_you_crowd("easy")) < 0.04, "nor clearing deeper because you crowd the net %.3f m" % deeper_when_you_crowd("easy"))
-
-## How much deeper (m, on average) a level clears when you stand at the net than when you stand in mid-court.
-func deeper_when_you_crowd(level: String) -> float:
-	var mean := []
-	for z: float in [0.2, 0.5]:
-		var clears := choices(level, Vector3(1.5, 2.3, -4.0), Vector3(1.5, 0.0, Court.HALF_L * z)).filter(func(r: Dictionary) -> bool: return r.kind == "clear")
-		var sum := 0.0
-		for r: Dictionary in clears:
-			sum += r.depth
-		mean.append(sum / maxi(clears.size(), 1))
-	return mean[0] - mean[1]
 
 ## Measured where the shuttle really comes down, over whole matches: a CPU does not send a fourth shot
 ## running into a quarter you are covering.
@@ -908,7 +1008,7 @@ func cpu_may_reuse_a_corner_you_left_open() -> void:
 			for spot: Vector3 in spots:
 				ai._landings.append(spot)
 			ai._choose_shot(m, m.ath[1], m.ath[0])
-			n += int(ai.aim_goal.x > 0.0)
+			n += int(ai.aim_goal * m.ath[1].side > 0.0)
 		return n / 200.0
 	# near the first of them, more than LEFT_OPEN from the last
 	var covering: float = right.call(Vector3(-0.49, 0.0, 4.08))
@@ -1005,7 +1105,7 @@ func net_cord_rolls_over_and_continues() -> void:
 	# a press made before the cord is still the receiver's press after it
 	var m := at_the_tape(0, Flight.NET_H - 0.02, 6.0)
 	var g := {"m": m, "cmds": [Command.new(), Command.new()]}
-	press(g, 1, Vector3(0, 0, 5), "soft")
+	press(g, 1, 0.0, "soft")
 	check(m.pending.is_empty() and m.wins[1].command == "soft", "the cord does not swallow a waiting press (%s)" % m.wins[1].command)
 
 ## Fast velocity from `p` (z > 0) aimed to cross the net tape at height `tape_y`.
@@ -1068,14 +1168,13 @@ func cpu_returns_short_serves() -> void:
 		var level: String = row[0]
 		var max_miss: float = row[1]
 		var missed := 0
-		var total := 10
+		var total := 100      # about +-5 points of sampling noise
 		for s in total:
 			var m := Match.new(11, 0)
 			var rcv := AI.new(1, level, 100 + s * 7)
 			var srv_cmd := Command.new()
 			var tgt_x: float = m.serve_target_sign * (0.8 + float(s % 3) * 0.5)
-			var tgt_z: float = -(Court.SHORT + 0.15 + float(s % 2) * 0.25)
-			srv_cmd.aim = Vector3(tgt_x, 0.0, tgt_z)
+			srv_cmd.aim = aim_for(m, 0, tgt_x)
 			var tossed := false
 			var struck := false
 			for n in 800:
@@ -1094,8 +1193,8 @@ func cpu_returns_short_serves() -> void:
 		var rate := float(missed) / float(total)
 		check(rate <= max_miss, "%s returns short serves (missed %d/%d = %.0f%%, limit %.0f%%)" % [level, missed, total, rate * 100.0, max_miss * 100.0])
 
-## Play one rally strike from player 0 (local == world) at `contact` with `feet`, aiming at `cursor`.
-func rally_strike(contact: Vector3, feet: Vector3, cursor: Vector3, cmd_name: String, mod := false) -> Dictionary:
+## Play one rally strike from player 0 (local == world) at `contact` with `feet`, aimed sideways at `aim`.
+func rally_strike(contact: Vector3, feet: Vector3, aim: float, cmd_name: String, mod := false) -> Dictionary:
 	var m := Match.new(11, 1)
 	m.is_human = [true, false]
 	m.phase = Match.Phase.RALLY
@@ -1118,7 +1217,7 @@ func rally_strike(contact: Vector3, feet: Vector3, cursor: Vector3, cmd_name: St
 	m.ath[0].steps.opponent_contact()
 	var c0 := Command.new()
 	var c1 := Command.new()
-	c0.aim = cursor
+	c0.aim = aim
 	var hit_vel := Vector3.ZERO
 	var struck := false
 	for t in 600:
@@ -1136,50 +1235,500 @@ func rally_strike(contact: Vector3, feet: Vector3, cursor: Vector3, cmd_name: St
 	var rows := m.log_rows.filter(func(r): return r.event == "press" and r.status == "hit")
 	return {"hit": struck, "vel": hit_vel, "message": m.message, "landed_at": m.landed_at, "row": rows[0] if not rows.is_empty() else {}}
 
-func free_aim_lands_on_cursor() -> void:
-	var spots := [
-		[Vector3(0.18, 2.0, 1.0), Vector3(0.0, 0.0, 1.42)],
-		[Vector3(0.18, 2.0, 3.5), Vector3(0.0, 0.0, 3.92)],
-		[Vector3(0.18, 1.2, 5.0), Vector3(0.0, 0.0, 5.42)],
-	]
-	var targets := [Vector3(1.5, 0.0, -2.5), Vector3(-1.4, 0.0, -5.5), Vector3(0.3, 0.0, -4.0)]
-	var cleared := 0
+# ---------------------------------------------------------------- P2.5 one-axis aim, depth by stroke
+const SIDE_EDGE := Court.HALF_W - 0.10       # sideways metres a rally aim of 1.0 stands for
+## Landing depth beyond the net each stroke may use, regulation metres [short end, deep end].
+const BANDS := {
+	"clear": [5.7, 6.5], "lift": [5.3, 6.5], "drive": [4.0, 6.2], "push": [2.5, 4.5],
+	"drop": [0.8, 1.8], "net": [0.2, 0.8], "block": [0.6, 2.2],
+	"smash": [2.0, 5.3], "jump_smash": [1.5, 4.8], "half": [2.5, 5.5], "kill": [0.5, 3.6],
+}
+## [press, Q, fast incoming, contact (hitter-local), airborne, high] that makes each stroke.
+const CONTACTS := {
+	"clear": ["safe", false, false, Vector3(0.18, 2.0, 4.0), false, true],
+	"lift": ["safe", false, false, Vector3(0.18, 0.65, 4.0), false, false],
+	"drive": ["attack", false, false, Vector3(0.18, 1.4, 4.0), false, false],
+	"push": ["attack", false, false, Vector3(0.18, 1.5, 1.5), false, false],
+	"drop": ["soft", false, false, Vector3(0.18, 1.6, 3.5), false, false],
+	"net": ["soft", false, false, Vector3(0.18, 1.4, 1.0), false, false],
+	"block": ["soft", false, true, Vector3(0.18, 1.1, 3.5), false, false],
+	"smash": ["attack", false, false, Vector3(0.18, 2.1, 2.5), false, true],
+	"jump_smash": ["attack", false, false, Vector3(0.18, 2.6, 2.5), true, true],
+	"half": ["attack", true, false, Vector3(0.18, 2.1, 2.5), false, true],
+	"kill": ["safe", false, false, Vector3(0.18, 2.1, 1.2), false, true],
+}
+
+## A real pose from a real body: the contact sits `front` ahead of the feet and `side` towards the racket.
+func posed(p: Vector3, front := 0.42, side := 0.25, balance := 1.0, move := Vector3.ZERO, feet_y := 0.0) -> Dictionary:
+	var st := Steps.new()
+	st.feet = Vector3(p.x - side, feet_y, p.z + front)
+	st.balance = balance
+	st.velocity = move
+	return Stroke.pose(st, p, 1, true)
+
+## The clean pose for `kind` from CONTACTS.
+func clean_pose(kind: String) -> Dictionary:
+	var c: Array = CONTACTS[kind]
+	return posed(c[3], 0.42, 0.25, 1.0, Vector3.ZERO, 0.45 if c[4] else 0.0)
+
+## Strike `pose` the way CONTACTS[kind] presses it: {"kind", "clean", "x", "depth", "net_y", "speed", "height"}.
+func flown(kind: String, pose: Dictionary, aim := 0.0) -> Dictionary:
+	var c: Array = CONTACTS[kind]
+	var shot := Stroke.launch(pose, c[0], c[1], aim, c[2])
+	if pose.error != "" or not shot.ok:
+		return {"kind": "fault", "clean": false, "x": 0.0, "depth": 0.0, "net_y": 0.0, "speed": 0.0, "why": pose.error}
+	var down := Flight.landing(pose.point, shot.v)
+	return {"kind": shot.kind, "clean": shot.clean, "x": down.pos.x, "depth": -down.pos.z, "net_y": down.net_y,
+		"speed": (shot.v as Vector3).length(), "v": shot.v}
+
+## The stroke `kind` struck from a clean posture at quality `q`.
+func struck(kind: String, q: float, aim := 0.0) -> Dictionary:
+	var pose := clean_pose(kind)
+	pose.q = q
+	return flown(kind, pose, aim)
+
+const PACED := {"smash": 28.0, "jump_smash": 32.0, "half": 20.0, "kill": 16.0}     # m/s at the racket
+
+func depth_follows_the_stroke() -> void:
+	for kind: String in CONTACTS:
+		var r := struck(kind, 0.95)
+		var band: Array = BANDS[kind]
+		check(r.kind == kind and r.clean, "%s: setup is that stroke and clears the net (%s, clean %s)" % [kind, r.kind, r.clean])
+		var short_end: float = 0.0 if PACED.has(kind) else band[0] * Court.K     # a paced stroke lands where its pace takes it
+		check(r.depth >= short_end - 0.03 and r.depth <= band[1] * Court.K + 0.03 and r.net_y > Court.NET_H,
+			"%s lands %.2f deep, band %.2f-%.2f (net %.2f)" % [kind, r.depth, short_end, band[1] * Court.K, r.net_y])
+	check(struck("clear", 0.95).depth > struck("drop", 0.95).depth + 3.0, "a clear lands far deeper than a drop")
+
+## Quality is not a fault of its own: the same body and the same contact fly the same, and a smash stays a smash.
+func contact_quality_alone_moves_nothing() -> void:
+	for kind: String in CONTACTS:
+		var good := struck(kind, 0.95)
+		var weak := struck(kind, 0.55)
+		check(weak.kind == kind and good.kind == kind and absf(good.depth - weak.depth) < 1e-3,
+			"%s: q 0.95 %s %.2f deep, q 0.55 %s %.2f deep" % [kind, good.kind, good.depth, weak.kind, weak.depth])
+
+func clean_contact_is_the_meant_shot() -> void:
+	var stroke: GDScript = load("res://src/stroke.gd")
+	for kind: String in CONTACTS:
+		var r := struck(kind, 0.95, 0.5)
+		var meant: Dictionary = stroke.call("nominal", kind, CONTACTS[kind][3], 0.5)
+		check(r.has("v") and meant.ok and r.v == meant.v, "%s: a clean contact flies exactly the meant line" % kind)
+
+func nominal_paces() -> void:
+	for kind: String in PACED:
+		var r := struck(kind, 0.95)
+		check(absf(r.speed - float(PACED[kind])) < 0.05, "%s leaves at %.2f m/s, meant %.0f" % [kind, r.speed, PACED[kind]])
+
+func soft_strokes_keep_their_tape_margin() -> void:
+	for row: Array in [["drop", 0.25], ["net", 0.18], ["block", 0.25]]:
+		var r := struck(row[0], 0.95)
+		var over: float = r.net_y - Court.NET_H
+		check(Solver.PROFILE[row[0]][1] == row[1] and over >= row[1], "%s margin %.3f, crosses %.3f over the tape" % [row[0], Solver.PROFILE[row[0]][1], over])
+
+func aim_past_the_line_is_the_line() -> void:
+	for kind: String in ["clear", "smash", "drop"]:
+		var edge := struck(kind, 0.95, 1.0)
+		var past := struck(kind, 0.95, 1.19)
+		check(is_equal_approx(edge.x, past.x), "%s: aim 1.19 lands at %.2f, the line aim at %.2f" % [kind, past.x, edge.x])
+
+func cpu_aims_inside_the_lines() -> void:
 	var worst := 0.0
-	for sp: Array in spots:
-		for cmd_name: String in ["safe", "soft", "attack"]:
-			for tgt: Vector3 in targets:
-				var res := rally_strike(sp[0], sp[1], tgt, cmd_name)
-				check(res.hit and float(res.row.get("q", 0.0)) >= 0.85, "free aim setup %s at %s q=%.2f" % [cmd_name, str(sp[0]), float(res.row.get("q", 0.0))])
-				if res.message != "NET":
-					cleared += 1
-					var err := Vector2(res.landed_at.x - tgt.x, res.landed_at.z - tgt.z).length()
-					worst = maxf(worst, err)
-	check(cleared >= 18, "free aim: enough shots cleared the net (%d)" % cleared)
-	check(worst < 0.01, "free aim with q>=0.85 lands within 0.01 m of cursor (worst %.4f m)" % worst)
+	for level: String in ["easy", "medium", "hard"]:
+		for p: Vector3 in [Vector3(2.9, 2.3, -6.5), Vector3(-2.9, 1.5, -1.0), Vector3(2.9, 0.6, -3.0)]:
+			for opp: Vector3 in [Vector3(-2.5, 0, 6.0), Vector3(2.5, 0, 1.5)]:
+				for r: Dictionary in choices(level, p, opp):
+					worst = maxf(worst, absf(r.x))
+	check(worst <= 1.0, "the CPU's aim stays in the player's range (worst %.3f)" % worst)
 
-func aiming_outside_lines_goes_out() -> void:
-	for tgt: Vector3 in [Vector3(Court.HALF_W + 0.45, 0.0, -4.0), Vector3(0.0, 0.0, -(Court.HALF_L + 0.45))]:
-		var res := rally_strike(Vector3(0.18, 2.0, 3.5), Vector3(0.0, 0.0, 3.92), tgt, "safe")
-		check(res.hit and res.message == "OUT", "aiming at %s goes OUT (got %s at %s)" % [str(tgt), res.message, str(res.landed_at)])
+## Stopping is footwork; only being sent back the other way costs the feet. Nothing in the air does.
+func braking_is_not_off_balance() -> void:
+	var st := Steps.new()
+	for n in 60:
+		st.tick(Vector2.RIGHT)
+	for n in 6:
+		st.tick(Vector2.LEFT)
+	check(st.velocity.x > 0.0 and st.balance == 1.0, "braking: still going right at %.2f, balance %.2f" % [st.velocity.x, st.balance])
+	var lowest := 1.0
+	for n in 30:
+		st.tick(Vector2.LEFT)
+		lowest = minf(lowest, st.balance)
+	check(st.velocity.x < -2.0 and lowest < 0.85, "turned round: going left at %.2f, lowest balance %.2f" % [st.velocity.x, lowest])
 
-func impossible_smash_flies_as_smash_into_net() -> void:
-	var res := rally_strike(Vector3(0.18, 2.2, 6.5), Vector3(0.0, 0.0, 6.92), Vector3(0.0, 0.0, -1.0), "attack")
-	check(res.hit and res.row.get("kind", "") == "smash" and res.row.get("wanted", "") == "smash" and res.message == "NET",
-		"deep smash aimed 1 m past net flies as smash into NET (hit=%s kind=%s msg=%s)" % [res.hit, res.row.get("kind", ""), res.message])
+	for first: Vector2 in [Vector2.RIGHT, Vector2.LEFT]:       # jump straight out of a run, or off the brake
+		st = Steps.new()
+		for n in 60:
+			st.tick(Vector2.RIGHT)
+		st.tick(first, true)
+		lowest = st.balance
+		var air := 0
+		while st.feet.y > 0.0 and air < 200:
+			st.tick(Vector2.LEFT)
+			if st.feet.y > 0.0:
+				lowest = minf(lowest, st.balance)
+				air += 1
+		check(air > 20 and lowest == 1.0, "steering in the air costs nothing (%d ticks, lowest %.2f)" % [air, lowest])
+		check(st.balance < 1.0, "the landing still has to be recovered from (%.2f)" % st.balance)
+
+func lunging_adds_no_pace_to_a_clear_or_lift() -> void:
+	for kind: String in ["clear", "lift"]:
+		var c: Array = CONTACTS[kind]
+		var still := flown(kind, clean_pose(kind))
+		var lunge := flown(kind, posed(c[3], 0.42, 0.25, 1.0, Vector3(0, 0, -5.0)))
+		check(is_equal_approx(lunge.speed, still.speed), "%s: lunging in leaves at %.2f m/s, standing at %.2f" % [kind, lunge.speed, still.speed])
+
+## The furthest the body can be from the contact one way (`front` or `side`) and still reach it.
+func stretched(p: Vector3, axis: String, far: float, feet_y: float) -> Dictionary:
+	var pose := {}
+	var value := far
+	while value > 0.2:
+		pose = posed(p, value if axis == "front" else 0.42, value if axis == "side" else 0.25, 1.0, Vector3.ZERO, feet_y)
+		if pose.error == "":
+			break
+		value -= 0.01
+	return pose
+
+## One ordinary fault at a time, on a contact `kind` can really be taken from.
+func faults(kind: String, p: Vector3) -> Dictionary:
+	var feet_y := 0.45 if CONTACTS[kind][4] else 0.0
+	var poses := {
+		"behind": posed(p, 0.0, 0.25, 1.0, Vector3.ZERO, feet_y), "ahead": stretched(p, "front", 1.1, feet_y),
+		"lateral": stretched(p, "side", 1.2, feet_y), "balance": posed(p, 0.42, 0.25, 0.7, Vector3.ZERO, feet_y),
+		"back": posed(p, 0.42, 0.25, 1.0, Vector3(0, 0, 4.55), feet_y), "forward": posed(p, 0.42, 0.25, 1.0, Vector3(0, 0, -5.8), feet_y),
+		"across": posed(p, 0.42, 0.25, 1.0, Vector3(5.8, 0, 0), feet_y), "rush": posed(p, 0.42, 0.25, 1.0, Vector3.ZERO, feet_y),
+	}
+	poses.rush["rush"] = 1.0
+	return poses
+
+func a_deep_stroke_can_still_go_long() -> void:
+	for kind: String in ["clear", "lift"]:
+		var found := []
+		for spot: Vector2 in [Vector2(1.9, 4.0), Vector2(1.9, 6.5), Vector2(1.9, 8.0)] if kind == "clear" else [Vector2(0.65, 1.5), Vector2(0.65, 4.0), Vector2(0.65, 6.5)]:
+			var c: Array = CONTACTS[kind]
+			var z := spot.y
+			var p := Vector3(0.18, spot.x, z)
+			var poses := faults(kind, p)
+			for name: String in poses:
+				for fast: bool in [false, true]:
+					var shot := Stroke.launch(poses[name], c[0], c[1], 0.0, fast)
+					if poses[name].error == "" and shot.ok and shot.kind == kind:
+						if -Flight.landing(p, shot.v).pos.z > Court.HALF_L:
+							found.append("%s z %.0f%s" % [name, z, " fast" if fast else ""])
+		check(not found.is_empty(), "%s: some ordinary fault still carries it over the back line %s" % [kind, str(found)])
+
+## A soft stroke can float up, carry long, come off weak or find the net: which, depends on the contact.
+## A smash or kill is struck at a pace along a heading the solver has to find: a sharp cross-court from close
+## to the net must still go where it was aimed and over the tape, not between two headings it never settled on.
+func paced_strokes_are_solved_on_their_own_line() -> void:
+	for kind: String in ["smash", "jump_smash", "half", "kill"]:
+		var margin: float = Solver.TAPE + Solver.CORK + float(Solver.PROFILE[kind][1])
+		var off := 0.0
+		var short := 0.0
+		# where Stroke.choose() strikes each: a kill inside the net zone, the smashes outside it
+		var depths: Array = [0.8, 1.2, 1.9] if kind == "kill" else [2.1, 3.0, 4.5, 6.0]
+		for x: float in [-2.6, -1.8, -0.6, 0.6, 1.8, 2.6]:
+			for z: float in depths:
+				for y: float in ([1.9, 2.1] if kind != "jump_smash" else [2.5, 2.8]):
+					for aim: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+						var shot := Stroke.nominal(kind, Vector3(x, y, z), aim)
+						off = maxf(off, absf(shot.target.x - aim * (Court.HALF_W - 0.10)))
+						short = maxf(short, margin - float(shot.net_y))
+		check(off < 0.05, "%s: comes down on the aimed line (worst %.2f m off)" % [kind, off])
+		check(short < 0.01, "%s: clears the tape by its margin (worst %.2f m under)" % [kind, short])
+
+func soft_strokes_err_every_way() -> void:
+	for kind: String in ["drop", "net", "block"]:
+		var got := {"float": [], "long": [], "weak": [], "net": []}
+		var c: Array = CONTACTS[kind]
+		var near: Vector3 = c[3]
+		var far: Vector3 = {"drop": Vector3(0.18, 1.9, 6.1), "net": Vector3(0.18, 1.2, 1.9), "block": Vector3(0.18, 1.1, 5.0)}[kind]
+		var low: float = {"drop": 0.8, "net": 0.45, "block": 0.45}[kind]
+		for p: Vector3 in [near, far]:
+			var clean := flown(kind, posed(p))
+			var poses := faults(kind, p)
+			poses["low"] = posed(Vector3(p.x, low, p.z))
+			for name: String in poses:
+				var r := flown(kind, poses[name])
+				if r.kind != kind:
+					continue
+				var at := "%s z %.1f" % [name, p.z]
+				if r.net_y < Court.NET_H:
+					got.net.append(at)
+				else:
+					if r.net_y >= clean.net_y + 0.30:
+						got.float.append(at)
+					if r.depth >= maxf(clean.depth * 1.3, clean.depth + 0.35):     # a third further than meant
+						got.long.append(at)
+				if r.speed <= 0.94 * clean.speed:
+					got.weak.append(at)
+		for way: String in got:
+			check(not got[way].is_empty(), "%s can come off '%s' %s" % [kind, way, str(got[way])])
+
+func full_sideways_aim_stays_in() -> void:
+	for kind: String in CONTACTS:
+		for aim: float in [-1.0, -0.5, 0.5, 1.0]:
+			var r := struck(kind, 0.95, aim)
+			check(absf(r.x - aim * SIDE_EDGE) < 0.03 and absf(r.x) < Court.HALF_W,
+				"%s aim %.1f lands at x %.2f (want %.2f)" % [kind, aim, r.x, aim * SIDE_EDGE])
+
+func serve_left_is_the_hitters_left() -> void:
+	for server in 2:
+		for points in 2:       # even and odd service court
+			var xs := []
+			for aim: float in [-1.0, -0.4, 0.4, 1.0]:
+				var g := at_serve(server)
+				var m: Match = g.m
+				m.score[server] = points
+				m.reset_serve()
+				ticks(g, 120)
+				var side: float = m.ath[server].side
+				press(g, server, aim, "soft")
+				ticks(g, 30)
+				press(g, server, aim, "soft")
+				for n in 600:
+					ticks(g, 1)
+					if m.phase == Match.Phase.POINT:
+						break
+				check(m.message == "SERVICE IN", "server %d points %d aim %.1f is a legal serve (%s)" % [server, points, aim, m.message])
+				xs.append(m.landed_at.x * side)
+			check(xs[0] < xs[1] - 0.3 and xs[1] < xs[2] - 0.3 and xs[2] < xs[3] - 0.3,
+				"server %d points %d: aim -1 ... +1 runs left to right in the box %s" % [server, points, str(xs)])
+
+func rally_left_is_left_from_both_ends() -> void:
+	var m := receiving()
+	for i in 2:
+		m.last_hitter = 1 - i
+		for aim: float in [-1.0, 0.0, 1.0]:
+			var tgt := Rig.to_local(m.plan_shot(i, aim).tgt, m.ath[i].side)
+			check(absf(tgt.x - aim * SIDE_EDGE) < 1e-4 and tgt.z < 0.0, "player %d aim %.0f rings at local x %.2f" % [i, aim, tgt.x])
+
+## No depth of a block is clean from the back line: it stays a block and the physics decide, no re-pick.
+func impossible_block_stays_a_block() -> void:
+	var shot := Stroke.launch(posed(Vector3(0.18, 1.1, 7.8)), "soft", false, 0.0, true)
+	check(shot.ok and shot.kind == "block" and not shot.clean and is_equal_approx(-shot.target.z, Stroke.depth_m(2.2)),
+		"block from the back line stays a block at its easiest depth (%s clean %s depth %.2f)" % [shot.get("kind", ""), shot.get("clean", true), -shot.get("target", Vector3.ZERO).z])
 
 func half_differs_from_smash_and_nothing_flies_back() -> void:
-	var e_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), Vector3(0.6, 0.0, -5.4), "attack", false)
-	var qe_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), Vector3(0.6, 0.0, -5.4), "attack", true)
+	var e_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), 0.2, "attack", false)
+	var qe_shot := rally_strike(Vector3(0.18, 2.05, 4.0), Vector3(0.0, 0.0, 4.42), 0.2, "attack", true)
 	check(e_shot.hit and qe_shot.hit and e_shot.row.get("kind", "") == "smash" and qe_shot.row.get("kind", "") == "half",
 		"E and Q+E strike smash vs half (%s / %s)" % [e_shot.row.get("kind", ""), qe_shot.row.get("kind", "")])
 	check(e_shot.vel.distance_to(qe_shot.vel) > 0.5, "Q+E and E at the same aim have different flight velocities (%s vs %s)" % [str(e_shot.vel), str(qe_shot.vel)])
 	var back := 0
 	for cmd_name: String in ["safe", "soft", "attack"]:
-		for tgt: Vector3 in [Vector3(0.0, 0.0, 3.0), Vector3(2.0, 0.0, -0.05), Vector3(-2.0, 0.0, -6.0)]:
-			var res := rally_strike(Vector3(0.18, 1.8, 3.0), Vector3(0.0, 0.0, 3.42), tgt, cmd_name)
+		for aim: float in [-1.0, 0.0, 1.0]:
+			var res := rally_strike(Vector3(0.18, 1.8, 3.0), Vector3(0.0, 0.0, 3.42), aim, cmd_name)
 			if res.hit and res.vel.z >= 0.0:
 				back += 1
 	check(back == 0, "no shot flies back to own side (%d did)" % back)
+
+# ---------------------------------------------------------------- P2.3 practice drills
+## The aim that sends player i's shot to world x: across the diagonal box for a serve, the court otherwise.
+func aim_for(m: Match, i: int, x: float) -> float:
+	var local: float = x * m.ath[i].side
+	if i == m.server and (m.phase == Match.Phase.SERVE or m.phase == Match.Phase.TOSS):
+		var lo := 0.23 if local > 0.0 else -SIDE_EDGE
+		var hi := SIDE_EDGE if local > 0.0 else -0.23
+		return clampf(remap(local, lo, hi, -1.0, 1.0), -1.0, 1.0)
+	return clampf(local / SIDE_EDGE, -1.0, 1.0)
+
+func _run_drill_bot(drill_id: String, seed_val: int, mode: String, wrong_btn := false) -> Dictionary:
+	var DrillScript = load("res://src/drill.gd")
+	if DrillScript == null:
+		return {"missing": true}
+	var m := Match.new(30, 0)
+	var d = DrillScript.new(drill_id, seed_val)
+	d.setup(m)
+	var c0 := Command.new()
+	var ticks_run := 0
+	while not d.done and ticks_run < 120 * 120:
+		c0.clear_pulses()
+		var st: Dictionary = d.spec()
+		if mode == "bot":
+			if drill_id == "serve":
+				c0.aim = aim_for(m, 0, st.target_center.x)
+				var btn: String = st.cmd
+				if m.phase == Match.Phase.SERVE and m.timer <= 0.0 and d.shot_ready():
+					c0.hit = btn
+				elif m.phase == Match.Phase.TOSS and m.vel.y < 0.0 and m.shuttle.y <= Rig.SERVE_MAX_Y:
+					c0.hit = btn
+				c0.move = Vector2.ZERO
+			else:
+				var goal := Vector3(0.0, 0.0, Court.SERVE_Z)
+				if m.phase == Match.Phase.RALLY and m.last_hitter == 1 and m.pending.is_empty():
+					var lp: Vector3 = Flight.landing(m.shuttle, m.vel).pos
+					goal = Vector3(lp.x, 0.0, maxf(0.9, lp.z - 0.15))
+					var want_btn: String = "soft" if drill_id == "smash_defense" else st.cmd
+					if wrong_btn:
+						want_btn = "safe" if want_btn == "soft" else "soft"
+					c0.aim = aim_for(m, 0, st.target_center.x)
+					if m.shuttle.z > 0.0 and m.vel.z > 0.0:
+						var dist := Vector2(m.shuttle.x - m.ath[0].pos.x, m.shuttle.z - m.ath[0].pos.z).length()
+						if dist < 1.25 and m.shuttle.y < 2.25:
+							c0.hit = want_btn
+				var to_goal: Vector3 = goal - m.ath[0].pos
+				var flat := Vector2(to_goal.x, to_goal.z)
+				c0.move = flat.normalized() if flat.length() > 0.12 else Vector2.ZERO
+		else:
+			c0.move = Vector2.ZERO
+		d.step(m, c0)
+		ticks_run += 1
+	return {"done": d.done, "returned": d.returned, "in_zone": d.in_zone, "total": d.total, "results": d.results.duplicate(), "ticks": ticks_run}
+
+func drill_perfect_bot_scores_ten() -> void:
+	for id: String in ["smash_defense", "corners", "serve"]:
+		var r := _run_drill_bot(id, 42, "bot")
+		check(not r.has("missing"), "drill %s: src/drill.gd exists" % id)
+		if r.has("missing"):
+			continue
+		check(r.done and r.total == 10 and r.returned == 10 and r.in_zone == 10,
+			"drill %s bot scores 10/10 (returned=%d in_zone=%d done=%s)" % [id, r.returned, r.in_zone, str(r.done)])
+
+func drill_idle_scores_zero() -> void:
+	for id: String in ["smash_defense", "corners", "serve"]:
+		var r := _run_drill_bot(id, 42, "idle")
+		check(not r.has("missing"), "drill %s idle: src/drill.gd exists" % id)
+		if r.has("missing"):
+			continue
+		check((id == "serve" or r.done) and r.returned == 0 and r.in_zone == 0,
+			"drill %s idle scores 0/10 (returned=%d in_zone=%d done=%s)" % [id, r.returned, r.in_zone, str(r.done)])
+
+func drill_is_deterministic() -> void:
+	for id: String in ["smash_defense", "corners", "serve"]:
+		var a := _run_drill_bot(id, 77, "bot")
+		var b := _run_drill_bot(id, 77, "bot")
+		check(not a.has("missing"), "drill %s deterministic: src/drill.gd exists" % id)
+		if a.has("missing"):
+			continue
+		check(a.returned == b.returned and a.in_zone == b.in_zone and a.ticks == b.ticks and a.results == b.results,
+			"drill %s deterministic on same seed" % id)
+		var d2 = load("res://src/drill.gd").new(id, 77)
+		if id == "corners":
+			var counts := {}
+			for s: Dictionary in d2.plan:
+				counts[s.corner] = int(counts.get(s.corner, 0)) + 1
+			check(counts.size() == 4 and counts.values().all(func(v): return v >= 2), "corners drill uses all 4 corners at least twice %s" % str(counts))
+
+func drill_corners_wrong_button_fails() -> void:
+	var r := _run_drill_bot("corners", 42, "bot", true)
+	check(not r.has("missing"), "corners wrong button: src/drill.gd exists")
+	if r.has("missing"):
+		return
+	check(r.done and r.in_zone == 0 and r.returned > 0,
+		"corners right zone with wrong button fails (returned=%d in_zone=%d)" % [r.returned, r.in_zone])
+
+func _step_until_first_result(id: String, seed_val: int) -> Dictionary:
+	var DrillScript = load("res://src/drill.gd")
+	var m := Match.new(30, 0)
+	var d = DrillScript.new(id, seed_val)
+	d.setup(m)
+	var c0 := Command.new()
+	for _t in 120 * 15:
+		c0.clear_pulses()
+		var st: Dictionary = d.spec()
+		if id == "serve":
+			c0.aim = aim_for(m, 0, st.target_center.x)
+			if m.phase == Match.Phase.SERVE and m.timer <= 0.0 and d.shot_ready():
+				c0.hit = st.cmd
+			elif m.phase == Match.Phase.TOSS and m.vel.y < 0.0 and m.shuttle.y <= Rig.SERVE_MAX_Y:
+				c0.hit = st.cmd
+		else:
+			var goal := Vector3(0.0, 0.0, Court.SERVE_Z)
+			if m.phase == Match.Phase.RALLY and m.last_hitter == 1 and m.pending.is_empty():
+				var lp: Vector3 = Flight.landing(m.shuttle, m.vel).pos
+				goal = Vector3(lp.x, 0.0, maxf(0.9, lp.z - 0.15))
+				c0.aim = aim_for(m, 0, st.target_center.x)
+				if m.shuttle.z > 0.0 and m.vel.z > 0.0:
+					var dist := Vector2(m.shuttle.x - m.ath[0].pos.x, m.shuttle.z - m.ath[0].pos.z).length()
+					if dist < 1.25 and m.shuttle.y < 2.25:
+						c0.hit = "soft" if id == "smash_defense" else st.cmd
+			var flat := Vector2(goal.x - m.ath[0].pos.x, goal.z - m.ath[0].pos.z)
+			c0.move = flat.normalized() if flat.length() > 0.12 else Vector2.ZERO
+		d.step(m, c0)
+		if d.results.size() >= 1:
+			break
+	return {"m": m, "d": d}
+
+func drill_waits_in_point_before_next_shot() -> void:
+	for id: String in ["smash_defense", "corners", "serve"]:
+		var run := _step_until_first_result(id, 42)
+		var m: Match = run.m
+		var d = run.d
+		var z_before: Array = d.zones()
+		check(d.results.size() == 1 and m.phase == Match.Phase.POINT,
+			"drill %s stays in Phase.POINT right after judging (phase=%d)" % [id, m.phase])
+		var c0 := Command.new()
+		c0.move = Vector2(1.0, 0.0)
+		var p_before: Vector3 = m.ath[0].pos
+		for _k in 60:
+			d.step(m, c0)
+		check(m.phase == Match.Phase.POINT and d.zones() == z_before and m.shuttle.y <= 0.01,
+			"drill %s holds POINT, floor shuttle, and previous zone during 1.2s wait" % id)
+		check(m.ath[0].pos.x > p_before.x + 0.1, "drill %s lets player move during wait" % id)
+		c0.move = Vector2.ZERO
+		for _k in 100:
+			d.step(m, c0)
+		check(d.index == 1 and m.phase == Match.Phase.SERVE,
+			"drill %s advances to shot 2 after 1.2s wait (index=%d phase=%d)" % [id, d.index, m.phase])
+
+func drill_feed_drills_keep_the_rally_aim() -> void:
+	var DrillScript = load("res://src/drill.gd")
+	for id: String in ["smash_defense", "corners"]:
+		var m := Match.new(30, 0)
+		var d = DrillScript.new(id, 42)
+		d.setup(m)
+		check(m.server == 1, "drill %s sets m.server = 1 after reset_serve" % id)
+		var tgt: Vector3 = m.plan_shot(0, -1.0).tgt
+		check(absf(tgt.x + SIDE_EDGE) < 1e-4, "drill %s aim ring is not clamped to serve box (got %s)" % [id, str(tgt)])
+		var c0 := Command.new()
+		d.step(m, c0)
+		check(m.ath[1].swing_charging and is_equal_approx(m.ath[1].swing_charge, 1.0),
+			"drill %s feeder raises racket in prep phase" % id)
+
+func drill_zones_and_rules() -> void:
+	var DrillScript = load("res://src/drill.gd")
+	# 5. Corners front zone covers depth 0-2.2 m
+	var dc = DrillScript.new("corners", 42)
+	var front_ok := true
+	for st: Dictionary in dc.plan:
+		if str(st.corner).begins_with("f"):
+			var r: Rect2 = st.zones[0]
+			var sx := -1.0 if str(st.corner).ends_with("l") else 1.0
+			front_ok = front_ok and r.has_point(Vector2(sx * 1.5, -0.05)) and r.has_point(Vector2(sx * 1.5, -2.15))
+	check(front_ok, "corners front zone covers full 0-2.2 m depth")
+	# 6. Smash defense shots 1-3 depth in [3.52, 4.0]
+	var min_d := 99.0
+	for sv in 30:
+		var ds = DrillScript.new("smash_defense", sv)
+		for i in 3:
+			min_d = minf(min_d, float(ds.plan[i].feed_target.z))
+	check(min_d >= 3.52, "smash_defense shots 1-3 depth >= 3.52 m (min=%.4f)" % min_d)
+	# 7. Serve near_t := i % 4 < 2
+	var dv = DrillScript.new("serve", 42)
+	check(absf(dv.plan[0].target_center.x) < 1.5 and absf(dv.plan[1].target_center.x) < 1.5 and absf(dv.plan[2].target_center.x) > 1.5 and absf(dv.plan[3].target_center.x) > 1.5,
+		"serve drill alternates near_t every 2 shots (i %% 4 < 2)")
+	# 8. Smash defense wrong button in green zone -> "Sai nút"
+	var m := Match.new(30, 0)
+	var ds2 = DrillScript.new("smash_defense", 42)
+	ds2.setup(m)
+	var c0 := Command.new()
+	for _t in 120 * 10:
+		c0.clear_pulses()
+		var goal := Vector3(0.0, 0.0, Court.SERVE_Z)
+		if m.phase == Match.Phase.RALLY and m.last_hitter == 1 and m.pending.is_empty():
+			var lp: Vector3 = Flight.landing(m.shuttle, m.vel).pos
+			goal = Vector3(lp.x, 0.0, maxf(0.9, lp.z - 1.8))   # take it early and high
+			c0.aim = 0.0
+			if m.shuttle.z > 0.0 and m.vel.z > 0.0:
+				var dist := Vector2(m.shuttle.x - m.ath[0].pos.x, m.shuttle.z - m.ath[0].pos.z).length()
+				if dist < 1.25 and m.shuttle.y < 2.25:
+					c0.hit = "attack"      # pushes deep into the zone: right place, wrong button
+		var flat := Vector2(goal.x - m.ath[0].pos.x, goal.z - m.ath[0].pos.z)
+		c0.move = flat.normalized() if flat.length() > 0.12 else Vector2.ZERO
+		ds2.step(m, c0)
+		if ds2.results.size() >= 1:
+			break
+	check(ds2.returned == 1 and ds2.in_zone == 0 and ds2.last_reason == "Sai nút",
+		"smash_defense in green zone with wrong button gives 'Sai nút' (ret=%d zone=%d reason=%s)" % [ds2.returned, ds2.in_zone, ds2.last_reason])
 
 # ---------------------------------------------------------------- the real game scene
 func key(code: Key, down: bool) -> void:
@@ -1274,8 +1823,8 @@ func game_scene() -> void:
 	check(FileAccess.get_file_as_string(REAL_LOG) == "the player's own data", "a headless run leaves the player's press log alone")
 
 	on_screen_ring_follows_q(g)
+	mouse_x_alone_moves_the_aim(g)
 	await draws_between_ticks(g)
-	await r_does_not_restart(g)
 	no_control_list_on_the_right(g)
 	await pause_screen_offers_restart_and_menu(g)
 	only_the_big_shots_fly_text(g)
@@ -1286,9 +1835,62 @@ func game_scene() -> void:
 	crowd_cheers_the_big_points(g)
 	shoes_squeak_on_a_hard_stop(g)
 	a_missed_swing_whooshes(g)
+	await drill_scene_checks(g)
 	for v: AudioStreamPlayer in g.voices:
 		v.stop()          # sounds still playing at quit are reported as leaked objects
 	await create_timer(0.3).timeout      # the audio thread lets go of them in its own time
+
+func slide(g: Node, by: Vector2, events := 1) -> void:
+	for i in events:
+		var e := InputEventMouseMotion.new()
+		e.relative = by / events
+		g._input(e)
+
+## The pointer is read as movement, left and right only; nothing else moves the aim.
+func mouse_x_alone_moves_the_aim(g: Node) -> void:
+	g.start_play("test")
+	g.set_physics_process(false)
+	var width: float = g.get_viewport().get_visible_rect().size.x
+	check(g.cmd.aim == 0.0, "a new match aims down the middle (%.2f)" % g.cmd.aim)
+	slide(g, Vector2(-width * 0.1, 0.0))
+	var left: float = g.cmd.aim
+	check(left < -0.05 and left > -1.0, "mouse left aims left (%.2f)" % left)
+	slide(g, Vector2(width * 0.2, 0.0))
+	check(g.cmd.aim > 0.05, "mouse right aims right (%.2f)" % g.cmd.aim)
+	var held: float = g.cmd.aim
+	slide(g, Vector2(0.0, 1000.0))
+	slide(g, Vector2(0.0, -1000.0))
+	check(g.cmd.aim == held, "mouse up and down does not aim")
+	slide(g, Vector2(-width * 3.0, 0.0))
+	check(g.cmd.aim == -1.0, "far left stops at the edge (%.2f)" % g.cmd.aim)
+	slide(g, Vector2(width * 3.0, 0.0))
+	check(g.cmd.aim == 1.0, "far right stops at the edge (%.2f)" % g.cmd.aim)
+	var ends := []
+	for events: int in [30, 60, 120, 144]:
+		g.cmd.aim = 0.0
+		slide(g, Vector2(width * 0.13, 0.0), events)
+		ends.append(g.cmd.aim)
+	check(ends.all(func(a): return absf(a - ends[0]) < 1e-5), "the same hand movement aims the same at 30-144 events %s" % str(ends))
+	# walking, jumping and a moving camera leave the aim alone
+	held = g.cmd.aim
+	g.cam.pull = 1.0
+	g.cam.raise = 1.0
+	key(KEY_D, true)
+	key(KEY_W, true)
+	key(KEY_SPACE, true)
+	for n in 60:
+		g._physics_process(DT)
+		g._process(1.0 / 60.0)
+	key(KEY_D, false)
+	key(KEY_W, false)
+	key(KEY_SPACE, false)
+	check(g.cmd.aim == held and g.m.ath[0].aim == held, "WASD, jump and camera do not move the aim (%.3f -> %.3f)" % [held, g.cmd.aim])
+	# losing the captured mouse while playing pauses the match
+	g._watch_capture(true)
+	g._watch_capture(false)
+	check(g.state == g.State.PAUSE, "a lost mouse capture pauses the game")
+	g._watch_capture(false)
+	g.set_physics_process(true)
 
 ## Between two physics ticks the picture is between the two states; paused, it is the current one.
 func draws_between_ticks(g: Node) -> void:
@@ -1340,24 +1942,11 @@ func on_screen_ring_follows_q(g: Node) -> void:
 	g.binder.q_held = false
 	check(names[false] != names[true] and str(names[true]).contains("half"), "the court ring is renamed while Q is held %s" % str(names))
 
-func r_does_not_restart(g: Node) -> void:
-	g.start_play("test")
-	await frames(5)
-	var m: Match = g.m
-	await tap(KEY_R)
-	await tap(KEY_R)
-	check(g.m == m, "R twice keeps the running match")
-	m.phase = Match.Phase.OVER
-	g._on_finished(0)
-	await tap(KEY_R)
-	check(g.m == m, "R on the end screen keeps the finished match")
-
 ## The key lights bottom left are the only in-match control guide.
 func no_control_list_on_the_right(g: Node) -> void:
 	var texts: Array = g.hud.find_children("*", "Label", true, false).map(func(l: Label): return l.text)
 	for gone: String in ["LMB", "RMB", "deep", "short", "attack", "jump", "dive", "move", "pause"]:
 		check(not gone in texts, "the control list on the right is gone (%s)" % gone)
-	check(not texts.any(func(t: String): return t.contains("restart")), "no help text offers a restart key")
 
 func click(at_canvas: Vector2) -> void:
 	for down in [true, false]:
@@ -1617,6 +2206,35 @@ func a_missed_swing_whooshes(g: Node) -> void:
 				break)
 	check(m.rally >= 1 and not struck.has("whiff"), "a serve that is struck does not whoosh %s" % str(struck))
 	g.set_physics_process(true)
+
+func drill_scene_checks(g: Node) -> void:
+	# 1. Leaving a drill (MENU / PLAY / AGAIN) must never write to press_log
+	for exit_mode: String in ["menu", "play", "again"]:
+		g.start_drill("serve", "test")
+		DirAccess.remove_absolute(PRESS_LOG)
+		await frames(85)
+		await tap(KEY_J)
+		await frames(5)
+		await tap(KEY_J)
+		await frames(3)
+		if exit_mode == "menu":
+			g.show_menu("test")
+		elif exit_mode == "play":
+			g.start_play("test")
+		else:
+			g.start_drill("serve", "test")
+		check(press_lines() == 0, "leaving drill via %s writes 0 press_log rows (got %d)" % [exit_mode, press_lines()])
+
+	# 4. Pause -> PLAY AGAIN replays the drill; drill_again_pressed is removed
+	check(not g.hud.has_signal("drill_again_pressed"), "hud no longer has drill_again_pressed signal")
+	g.start_drill("corners", "test")
+	await frames(5)
+	var old_m: Match = g.m
+	await tap(KEY_P)
+	await click(Vector2(640, 432))
+	check(g.drill != null and g.drill.id == "corners" and g.m != old_m and g.state == g.State.PLAY,
+		"Pause -> PLAY AGAIN replays the active drill (drill=%s state=%d)" % [str(g.drill.id if g.drill != null else "null"), g.state])
+	g.show_menu("test")
 
 func tap_now(code: Key) -> void:
 	key(code, true)

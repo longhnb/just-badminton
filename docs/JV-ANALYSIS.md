@@ -1,8 +1,8 @@
 # Just Volleyball → Just Badminton: phân tích & quyết định thiết kế
 
-> **24/12/2026:** các mục nói về điều khiển giữ-để-tích-lực, stamina, BAM jump, lao người, và việc chọn cú trong `shots.gd` mô tả bản V1 đã bị xoá. Cách chơi hiện tại: [README](../README.md). Ghi chép cũ: [history/GAMEPLAY-V2.md](history/GAMEPLAY-V2.md).
+> **Cách đọc:** mục 1–2 là nghiên cứu game tham chiếu (tả *just volleyball* và các bản thử đầu, không phải repo này). Mục 4 và 6 tả code trong repo. Cách chơi: [README](../README.md). Đặc tả và việc còn mở: [UPGRADE-PLAN](UPGRADE-PLAN.md). Mục 3, 5, 7 (ghi chép cũ) đã chuyển sang [history/JV-ANALYSIS-OLD.md](history/JV-ANALYSIS-OLD.md); số mục giữ nguyên.
 
-Tài liệu này ghi lại những gì **đã quan sát được** ở *just volleyball* (temkosoft, Steam) và cách chúng được chuyển sang cầu lông trong repo này. Mục đích: lần sau ai (người hay agent) đụng vào dự án đều hiểu *vì sao* game dùng ngắm bằng chuột + giữ/thả để vung thay vì phím J/K/L chọn sẵn cú đánh, và vì sao camera/sân/HUD trông như hiện tại. (Prototype đầu tiên đã được gỡ khỏi repo.)
+Tài liệu này ghi lại những gì **đã quan sát được** ở *just volleyball* (temkosoft, Steam) và cách chúng được chuyển sang cầu lông trong repo này. Mục đích: lần sau ai (người hay agent) đụng vào dự án đều hiểu *vì sao* game ngắm bằng chuột, và vì sao camera/sân/HUD trông như hiện tại. (Prototype đầu tiên đã được gỡ khỏi repo.)
 
 ## 1. Vì sao các bản trước "không giống"
 
@@ -36,7 +36,7 @@ Lưu ý: đây là nhân vật/sân **tự dựng lại theo cùng ngôn ngữ t
 ## 1c. Vòng 3 — đối chiếu với VIDEO gameplay thật (ground truth)
 
 Người dùng cung cấp 2 video gameplay trong `docs/` (rank 35 Nationals 720p, và 2v2 ranked 1440p). Khung hình trích ra cho thấy
-3 ảnh Steam trước đó **không đại diện cho gameplay thật** — đây là những điểm khác biệt đã sửa:
+3 ảnh Steam trước đó **không đại diện cho gameplay thật** — đây là những điểm khác biệt đã sửa (số trong bảng là của lúc đó; giá trị hiện hành ở `src/`):
 
 | Thành phần | Trước (từ ảnh Steam) | Video thật | Đã làm |
 |---|---|---|---|
@@ -59,88 +59,59 @@ Chưa làm: bong bóng "x2" (chưa rõ nghĩa trong game gốc), chat gõ phím,
 - 3 ảnh chụp chính thức trên Steam (app 5037200) – xem trực tiếp: sân cỏ, nhà thi đấu tối, sân tập trong nhà. Quan sát: toon shading + viền đen dày, tóc/áo chia mảng lớn, mặt rất ít nét, tay là khối tròn, bóng có vòng màu + ribbon cyan, bóng đổ dưới chân.
 - RealSport101: [hướng dẫn giao cầu](https://realsport101.com/article/how-to-serve-in-just-volleyball-controls-jump-serves-curves-floats), [hướng dẫn đập](https://realsport101.com/article/just-volleyball-spiking-guide-how-to-hit-the-sweet-spot), [review](https://realsport101.com/article/just-volleyball-review-breakout-indie-game-serves-an-ace).
 - SteamAH: [hướng dẫn di chuyển](https://steamah.com/just-volleyball-movement-guide-for-pc/).
-- Bối cảnh dự án: `docs/Just-Badminton-Context-v1.md`, `docs/brainstorms.md`.
+- Bối cảnh dự án: `docs/brainstorms.md`.
 
 Không đo được: độ trễ/animation timing/FOV chính xác của game gốc, âm thanh. Các số trong code là **cân chỉnh của dự án**, không phải số đo từ game gốc.
-
-## 3. Bản đồ chuyển đổi
-
-| Bóng chuyền | Cầu lông (repo này) |
-|---|---|
-| Chuột chọn điểm rơi | Giữ nguyên: vòng hồng trên sân đối phương; xanh/đỏ khi giao (ô hợp lệ hay không) |
-| Giữ LMB tích lực → thả | Giữ nguyên. Tích lực = **cú bay nhanh/phẳng hơn** (clear thấp hơn, đập nhanh hơn). Tap nhanh = bỏ nhỏ / gài lưới |
-| Đập (nhảy + thả ở đỉnh) | **Smash**: phải đang ở trên không, cầu cao hơn 1.75 m, trước vai. Thả gần đỉnh nhảy → chất lượng cao |
-| W lúc chạm = power | W = **drive/power smash**; S = **bỏ nhỏ** (hoặc gài lưới khi cầu thấp) |
-| A/D lúc chạm = cú cong | A/D = **cầu cong** (lực ngang trong quỹ đạo; vòng ngắm KHÔNG bù – phải ngắm lệch ngược lại, đúng như JV) |
-| Giao: click ném bóng, click đánh | Giữ nguyên. Tap = giao ngắn, giữ = giao cao sâu. Phải vào ô chéo, ra ngoài = lỗi giao |
-| Dive RMB/Q | Giữ nguyên: lao người cứu cầu, cầu về lên cao, nằm 0.5 s, tốn stamina |
-| Stamina + BAM jump | Giữ nguyên |
-| 3 chạm | Không áp dụng (cầu lông 1 chạm/lượt, không đánh liên tiếp 2 lần) |
-| Vật lý bóng parabol | **Cầu có lực cản bậc hai** (`flight.gd`): đập xong chậm dần rồi rơi gần thẳng đứng |
 
 ## 4. Kiến trúc (và vì sao)
 
 ```
  mô phỏng (không biết gì về hiển thị, deterministic)
-src/command.gd        ý định 1 tick: move, key(WASD), aim, swing/jump held + pulses
-src/athlete.gd        di chuyển, stamina, nhảy tích lực/BAM, tích lực vung, dive
-src/flight.gd         cầu + 2 bộ giải: solve_lob (chọn góc → giải tốc độ), solve_flat (chọn tốc độ → giải góc)
-src/match_sim.gd      luật + máy trạng thái rally, chọn loại cú, thống kê (điểm/smash/ace/dive)
+src/command.gd        ý định 1 tick: move, aim (-1..+1), hit (safe/soft/attack), Q, Space, Shift
+src/athlete.gd        một người chơi; di chuyển lấy từ steps.gd
+src/steps.gd          di chuyển, thế trụ, bước nhảy, bay người
+src/hit_window.gd     một lần bấm một cú: dự báo và chọn điểm chạm
+src/stroke.gd         tư thế chạm → loại cú → điểm đích → vận tốc
+src/solver.gd         giải vận tốc để cầu bay tới đích
+src/flight.gd         cầu có lực cản bậc hai; một bộ tích phân dùng chung
+src/rig.gd            đổi giữa mô hình chuẩn (mét sân thật) và toạ độ game
+src/court.gd          kích thước sân (K = 1.2)
+src/shots.gd          tên cú, thuận/trái tay, dùng chung cho trận, AI và hiển thị
+src/match_sim.gd      luật + máy trạng thái rally
 src/ai.gd             đối thủ: đọc quỹ đạo, đánh qua đúng Command như người
+src/drill.gd          ba bài tập
 
- hiển thị (mỗi module một trách nhiệm, đều đọc Match, không sửa nó)
-src/game.gd           điều phối: input → Command, nhịp 120 Hz, nối tín hiệu → âm thanh/FX/HUD, slow-mo, capture
-src/hud.gd            toàn bộ UI 2D: scoreboard, call-out, pop điểm, chat, bảng Tab, chỉ báo cầu ngoài màn hình, vignette, menu
-src/ui_kit.gd         phông/kiểu chữ có viền, pill, keycap, nút (một nơi duy nhất)
+ hiển thị (đọc Match, không sửa nó)
+src/game.gd           điều phối: input → Command, nhịp 120 Hz, âm thanh/FX/HUD, slow-mo
+src/input_map.gd      InputEvent → Command và đèn cụm phím
+src/input_echo.gd     cụm phím sáng góc trái dưới; src/outcome.gd: chữ kết quả practice
+src/hud.gd            scoreboard, call-out, chat, bảng Tab, bảng bài tập, menu
+src/ui_kit.gd         phông/kiểu chữ có viền, pill, keycap, nút
 src/camera_rig.gd     camera cao sau lưng, shake/FOV kick, bám cầu
 src/shuttle_view.gd   mô hình cầu, bóng, halo, dải vệt, đường thả xuống sàn
-src/court_markers.gd  vòng ngắm, dấu X, vòng chân + cung thể lực, cung nạp nhảy
+src/court_markers.gd  vòng ngắm, dấu X, vòng và cung thế trụ dưới chân, vùng đích bài tập
 src/fx.gd             vòng chạm, chữ bay, bụi chân
 src/char_view.gd      nhân vật chibi dựng theo mô phỏng (không clip dựng sẵn), nhãn tên
 src/arena.gd          2 sân (Gym, Nationals), lưới, khán giả sprite vẽ procedural, confetti
-src/settings.gd       lưu/đọc lựa chọn menu (có kiểm tra dữ liệu hỏng)
+src/settings.gd       lưu/đọc lựa chọn menu; src/telemetry.gd, src/reset_log.gd: log cục bộ
 src/toon.gd, *.gdshader, sfx.gd   vật liệu cel-shade + viền, âm thanh tổng hợp
 ```
 
 Quyết định chính:
 
 1. **Sim tách khỏi hiển thị và deterministic.** Người, AI (và sau này người chơi online) đều điều khiển bằng cùng `Command`. Test chạy không cần cửa sổ.
-2. **Một bộ tích phân dùng chung** cho trận, bộ giải cú đánh, AI dự đoán và test → cầu rơi *đúng* chỗ con trỏ (sai số < 1e-5 m ở chất lượng tối đa; lệch chỉ do chất lượng chạm kém hoặc giới hạn tốc độ, không do noise ngẫu nhiên).
-3. **Cú đánh thiết kế theo "hình dạng"**: lob (clear/lift/drop/net/giao) chọn góc theo mức tích lực rồi giải tốc độ; tấn công (smash/drive) chọn tốc độ theo mức tích lực rồi giải góc phẳng nhất qua được lưới. Nếu smash không qua nổi lưới (đứng quá xa lưới), tự hạ xuống drive → clear thay vì ăn lưới vô lý.
-4. **Vợt đặt đúng vị trí cầu tại tick chạm** (tay rời nên không bị giãn).
-5. **Tick 120 Hz** (`project.godot`), render tách riêng.
-6. Chỉ chạm khi `swing_t` trong 0.15 s sau khi thả và cầu trong tầm với; chọn thời điểm cầu gần nhất (không "bắt cầu ở mép tầm").
-
-## 5. Kiểm chứng đã làm
-
-`godot --headless --path . --script tests/verify.gd` → 55 kiểm tra (36 cho mô phỏng + 19 cho HUD/chỉ báo/cài đặt/camera/thống kê):
-giao 2 click, giao sai ô = lỗi, tích lực nhảy + cửa sổ BAM + nhảy tap, stamina/sprint/dive, luật (lưới/ngoài/trong/deuce), độ chính xác cú đánh trên 81 vị trí×hướng, 4 trận AI vs AI (hard thắng easy cả hai chiều, cùng seed ra cùng kết quả), camera giữ cầu trong khung **0 frame mất trong 1461 frame rally**.
-
-Chụp hình: `godot --path . --resolution 1280x720 --write-movie /tmp/x.avi --fixed-fps 60 -- --demo --level=hard --shots=2.4,3.5 --out=/tmp/shots` (cũng có `--pose=dive|bam|charge`). Dùng Movie Maker vì cửa sổ bị che thì macOS ngừng vẽ.
-
-Bản web xuất thành công và nạp được menu trong Chrome headless (WebGL, shader viền OK).
+2. **Một bộ tích phân dùng chung** cho trận, bộ giải cú đánh, AI dự đoán và test. Không có noise ngẫu nhiên trong đường bay.
+3. **Ngắm một trục ngang.** Người chơi chọn hướng; độ sâu do cú đánh, tư thế và lúc chạm quyết định ([UPGRADE-PLAN](UPGRADE-PLAN.md), P2.5).
+4. **Không đổi cú để qua lưới.** Cầu rời vợt thật, vật lý quyết định; chỉ độ sâu xê dịch trong khoảng của cú. Chạm ở tư thế xấu thì vận tốc rời vợt bị lệch theo công thức tất định, không RNG.
+5. **Một lần bấm một cú.** Bấm sớm được; game chọn điểm chạm tốt nhất trong 0,2 giây (khoảng 0,33 giây khi đỡ cú tấn công).
+6. **Tick 120 Hz** (`project.godot`), render tách riêng.
 
 ## 6. Chưa làm / chưa kiểm chứng
 
-- **Chưa có người chơi thật** thử cảm giác chuột, BAM jump, độ khó AI. Mọi con số (tốc độ, thời gian tích lực, tầm với 1.32 m…) cần chỉnh theo cảm nhận.
-- Chưa nghe âm thanh; chưa đo FPS trên web / mobile / Safari.
-- Chưa có online, 2P, đánh đôi, gamepad, cảm ứng, tùy biến nhân vật, replay, practice drills.
-- Chuyển động còn thủ tục đơn giản: chưa có chuyển chân cắt kéo, tư thế trái tay, v.v. Ảnh chân dung tay/vợt khi vung cần quay clip chậm để chốt.
-- Stamina/AI/camera là phỏng theo mô tả guide, chưa đối chiếu từng khung với game gốc.
-
-
-## 7. Vòng 5 — chỉnh gameplay (tự đánh giá sau khi chơi thử)
-
-**Vấn đề người chơi báo:** chạy quá nhanh, sân nhỏ, Easy không ăn nổi 1 điểm, muốn đánh qua lưới phải rê chuột sang nửa sân đối phương, thiếu nhiều loại cú.
-
-| Nguyên nhân gốc | Sửa |
-|---|---|
-| Điểm ngắm (chuột chiếu xuống sàn) dùng **nguyên văn** làm điểm rơi → chuột ở sân mình/ngoài sân = `OWN SIDE`/`OUT`/`NET` | `Shots.resolve_target`: chuột chỉ chọn **cạnh** và **độ sâu trong vùng tự nhiên của cú** (clear luôn sâu, drop luôn ngắn, smash theo chuột). Mọi cú luôn qua lưới và rơi trong sân đối phương (test 3072 cú, 0 lỗi). Giao cầu tự ép vào đúng ô chéo. Vòng ngắm hiện điểm **đã resolve** + tên cú |
-| Sân so với nhân vật chibi quá nhỏ, chạy nhanh (4.3 / 7.0 m/s, gia tốc 46) | `src/court.gd` một nguồn hằng số, K = 1.2 (sân đơn 6.2 × 16.1 m); đi 3.7 / chạy 5.9 m/s, gia tốc 34/46; lực cản cầu 0.16 → 0.12 để clear vẫn tới cuối sân; camera lùi/cao hơn một chút |
-| Điểm chạm tính theo khoảng cách tới **vai** → mọi cú đều rơi vào "cầu thấp" (lift) | Chạm tại điểm **đánh lý tưởng** (trước người, trên vai ~0.28 m) – cùng điểm dùng tính chất lượng |
-| Thời gian chạm quá hẹp (0.15 s), chất lượng phạt nặng | Cửa sổ 0.2 s, tầm với 1.5 m, phạt mềm hơn, sai số đích bị chặn (không biến thành điểm tặng) |
-| AI Easy gần như Medium, đánh góc biên, nhảy smash | Easy: phản ứng 0.55 s, chạy 68% tốc độ, không sprint/lao/nhảy, chỉ clear/lift (+12% bỏ nhỏ), sai số lớn. AI dùng đúng bộ chọn cú `Shots.select` như người chơi (chọn cú rồi tìm lực + phím cho ra cú đó) |
-
-**Bảng cú đánh** (`src/shots.gd`, thuần hàm, có test): giao ngắn/cao · smash (đứng = ×0.88, nhảy = ×1.1) · half smash · slice (chém, cầu cong nhưng **vẫn rơi đúng điểm** nhờ bù quỹ đạo) · kill (vồ) · drive · push (đẩy) · clear · lift · drop · net · block. Thuận tay / trái tay / choàng đầu suy ra từ vị trí cầu so với người (trái tay: lực ×0.86, không smash trọn lực). Mỗi cú có chuỗi dự phòng (smash→drive→clear, net→drop→clear, …) nên cú không thể qua lưới sẽ tự đổi sang cú khả thi thay vì ăn lỗi lưới.
-
-**Hiệu chuẩn độ khó** bằng bot "novice" (AI giả người chơi bình thường; không phải người thật): thắng Easy ~95% số điểm, Medium ~53%, Hard ~38% (6 trận tới 21 mỗi cặp). Đây là **cận trên** của người chơi thật vì bot không bị lỗi chuột/thời điểm; hằng số trong `LEVELS` (`src/ai.gd`) cần chỉnh theo người chơi thật.
+- Phê duyệt ngày 25/12/2026 là cho cảm giác đường cầu; gameplay đóng băng theo bản đó ([UPGRADE-PLAN](UPGRADE-PLAN.md), P2.5). Độ khó AI chưa được duyệt riêng.
+- Menu, màn tạm dừng và màn hết trận chưa bấm được bằng bàn phím.
+- Chưa có đổi nút, hiển thị sai số, nhãn nguyên nhân Practice (P2.5), replay (P2.4).
+- Chưa có online, 2P, đánh đôi, gamepad, cảm ứng, tùy biến nhân vật.
+- Chưa đánh giá âm thanh; chưa đo FPS trên web / mobile / Safari.
+- Camera và AI phỏng theo video và mô tả, chưa đối chiếu từng khung với game gốc.
+- Lỗi còn mở: [generated/known-issues.md](generated/known-issues.md).

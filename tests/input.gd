@@ -170,7 +170,7 @@ func run() -> void:
 		var sig := PackedStringArray()
 		for t in 6000:
 			c.clear_pulses()
-			c.aim = Vector3(rng.randf_range(-2.0, 2.0), 0, -rng.randf_range(1.0, 6.0))
+			c.aim = rng.randf_range(-1.0, 1.0)
 			c.move = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) if t % 50 < 30 else Vector2.ZERO
 			if rng.randf() < 0.05:
 				var evs := [mouse(MOUSE_BUTTON_LEFT, true), mouse(MOUSE_BUTTON_RIGHT, true), key(KEY_E, true), key(KEY_Q, true), key(KEY_Q, false), key(KEY_SPACE, true), key(KEY_SHIFT, true)]

@@ -1,7 +1,7 @@
 extends RefCounted
 ## One tick of intent. Humans, the AI (and later network peers) all drive an Athlete through this.
 var move := Vector2.ZERO      # world X / world Z, length <= 1
-var aim := Vector3.ZERO       # world point the shot should land on
+var aim := 0.0                # sideways aim: -1 left ... +1 right, seen from behind the hitter
 # pulses, one per press edge (latched by the input layer until a tick consumes them)
 var jump_press := false
 var dive := false             # Shift + direction

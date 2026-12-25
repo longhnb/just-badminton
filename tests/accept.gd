@@ -2,7 +2,7 @@ extends SceneTree
 ## acceptance on the isolated decision layer (no Match, no view):
 ##   1. footwork: 3 m start, walk misses, a dive saves, 5.5 m still misses
 ##   2. block:    jump smash defence, press at every tick 0..60
-##   3. grid:     every intent x position resolves to a legal landing
+##   3. grid:     every intent x position resolves to a flight; a clean contact lands where it was meant
 ## godot --headless --path . --script tests/accept.gd
 const R = preload("res://src/rig.gd")
 const Solver = preload("res://src/solver.gd")
@@ -30,7 +30,7 @@ func pickup(save: bool, step: float) -> Dictionary:
 	var v := Vector3(0, -4, 1.1)
 	for i in 25:
 		m.tick(Vector2.UP, false, save and i == 0)
-		var e := w.tick(i, 1, m, Vector2.UP, p, v, Vector3(0.0, 0.0, -3.5 * K))
+		var e := w.tick(i, 1, m, Vector2.UP, p, v, 0.0)
 		if e.state == "hit":
 			return {"tick": i, "feet": m.feet, "impact": p, "kind": e.kind}
 		v = Solver.advance(v)
@@ -54,7 +54,7 @@ func defend(at: int, lateral: float, cmd: String) -> Dictionary:
 		m.tick(Vector2.ZERO)
 		if i == at:
 			w.press(i, 11, cmd)
-		var e := w.tick(i, 11, m, Vector2.ZERO, p, v, Vector3(0.0, 0.0, -3.5 * K))
+		var e := w.tick(i, 11, m, Vector2.ZERO, p, v, 0.0)
 		if e.state == "hit":
 			e["tick"] = i
 			return e
@@ -89,8 +89,9 @@ func run_checks() -> void:
 	check(ticks.size() > 0 and ticks[0] <= 2, "attack defence window covers the first ticks (starts %s)" % span)
 	check(defend(25, 2.55 * K, "soft").is_empty(), "2.55 m wide is out of reach (no teleport)")
 	check(defend(25, 0.25, "safe").get("kind", "") == "lift", "safe intent defends with a lift")
-	print("--- 3. grid: every intent from every pose lands on cursor or hits net")
+	print("--- 3. grid: every intent from every pose; a contact with nothing wrong lands on its target or hits net")
 	var tested := 0
+	var clean := 0
 	var kinds2 := {}
 	var worst := 0.0
 	for depth in [1.0, 2.0, 3.5, 5.0, 6.5, 7.8]:
@@ -104,22 +105,25 @@ func run_checks() -> void:
 						var s := Stroke.pose(m, p, 1, true)
 						if s.error != "":
 							continue
-						var aim := Vector3(ax * (Court.HALF_W - 0.1), 0.0, -3.5 * K)
-						var out := Stroke.launch(s, cmd, false, aim, false)
+						var out := Stroke.launch(s, cmd, false, ax, false)
 						tested += 1
 						if not out.ok:
 							check(false, "grid fault %s %s %s" % [cmd, p, out.get("reason", "")])
 							continue
 						kinds2[out.kind] = kinds2.get(out.kind, 0) + 1
 						var e := _land(p, out.v)
+						if not Stroke.strain(s, out.kind).values().all(func(n): return n == 0.0):
+							check(e.type in ["floor", "net"], "a faulted stroke still comes down or finds the net (%s)" % e.type)
+							continue
+						clean += 1
 						if e.type == "floor":
 							var err := Vector2(e.point.x - out.target.x, e.point.z - out.target.z).length()
 							worst = maxf(worst, err)
-							check(e.point.z < 0.0 and err < 0.02, "grid lands on cursor (err %.4f m)" % err)
+							check(e.point.z < 0.0 and err < 0.02, "grid lands on its target (err %.4f m)" % err)
 						else:
-							check(e.type == "net", "grid lands on cursor or hits net (%s)" % e.type)
-	print("tested=%d worst landing error=%.4f m kinds=%s" % [tested, worst, kinds2])
-	check(tested > 300 and worst < 0.02, "grid accuracy (%.4f)" % worst)
+							check(e.type == "net", "grid lands on its target or hits net (%s)" % e.type)
+	print("tested=%d clean=%d worst clean landing error=%.4f m kinds=%s" % [tested, clean, worst, kinds2])
+	check(tested > 300 and clean > 300 and worst < 0.02, "grid accuracy (%d clean, %.4f)" % [clean, worst])
 
 func _land(p: Vector3, v: Vector3) -> Dictionary:
 	for n in 700:

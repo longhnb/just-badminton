@@ -37,9 +37,8 @@ const WINDOW_ATTACK := 39        # 325 ms after an attack
 const LOCK := 4                  # ~33 ms
 const TOL := 0.115
 
-# --- free aim: how far outside the opponent's court the cursor may ask for (m)
+# --- how far past the side line the CPU's hand error may carry its aim (m)
 const AIM_OUT := 0.65
-const AIM_MIN_DEPTH := 0.10
 
 # --- net cord: a shuttle meeting the tape this close, with this much pace, rolls over
 const CORD_BELOW := 0.035        # m under the top of the net
@@ -47,6 +46,7 @@ const CORD_ABOVE := 0.015        # m over it
 const CORD_PACE := 3.5           # m/s towards the other side
 
 # --- locomotion (m/s, m/s^2)
+const TURN_DONE := 3.5          # sent back the other way, the feet are gathered until this fast
 const RUN_FWD := 5.8
 const RUN_BACK := 4.55
 const ACCEL := 42.0
@@ -54,15 +54,6 @@ const BRAKE := 59.0
 const AIR_ACCEL := 7.0
 const JUMP_V := 4.55
 const GRAV := 15.0
-
-## An aim point (hitter-local) -> (x, depth) in [-1, 1]. Only serves aim this way.
-static func aim_vec(aim: Vector3) -> Vector2:
-	return Vector2(clampf(aim.x / Court.HALF_W, -1.0, 1.0), clampf((-aim.z - 3.35 * K) / (3.35 * K), -1.0, 1.0))
-
-## The cursor's floor point, hitter-local metres, held in the frame around the opponent's court.
-static func aim_point(world_aim: Vector3, side: float) -> Vector3:
-	var x := clampf(world_aim.x * side, -(Court.HALF_W + AIM_OUT), Court.HALF_W + AIM_OUT)
-	return Vector3(x, 0.0, -clampf(-world_aim.z * side, AIM_MIN_DEPTH, Court.HALF_L + AIM_OUT))
 
 static func to_local(p: Vector3, side: float) -> Vector3:
 	return Vector3(p.x * side, p.y, p.z * side)

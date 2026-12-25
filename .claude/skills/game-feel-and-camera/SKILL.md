@@ -10,7 +10,7 @@ Người chơi đánh giá 80% chất lượng game thể thao qua những gì m
 ## 1. Visual-Sim Truth (Không bao giờ để hình ảnh nói dối)
 
 - **Vòng báo tầm vợt & điểm ngọt (`shuttle_view.gd`):** Phải đọc trực tiếp từ hàm chân lý duy nhất `m.contact_cue(i)` (gọi `Stroke.pose()`), tuyệt đối không dùng bán kính hay công thức chất lượng riêng.
-- **Vòng ngắm hồng (`court_markers.gd`):** Hiện tại vòng có kích thước cố định và chỉ thể hiện đích của cú chuột trái, dùng chung `Stroke.resolve_target()` với cú đánh; vòng nở theo sai số là đích của P2.2.
+- **Vòng ngắm hồng (`court_markers.gd`):** Chỉ **hướng** đánh, không phải điểm rơi: ngang theo `Command.aim`, độ sâu cố định giữa sân (`Stroke.RING_DEPTH`), lúc giao cầu nằm ở `Stroke.serve_target()`; lấy từ `m.plan_shot()`. Chữ trên vòng là cú mà chuột trái sẽ đánh. Kích thước cố định; hiển thị sai số chưa làm, xét trong P3 (`docs/UPGRADE-PLAN.md`).
 - **Cung trạng thái dưới chân (`court_markers.gd`):** Không bao giờ vẽ một thanh/cung HUD tĩnh làm đồ trang trí. Mọi thanh đo đều phải nối vào state thật (`steps.balance`, tiến trình hồi dậy `down`).
 - **Dấu rơi `X` & vòng thu nhỏ:** Vòng co phải bám theo độ cao cầu khi đang rơi xuống (không co khi cầu còn đang bay lên), đủ tương phản trên cả nền gỗ (Gym) lẫn nền cam sáng (Nationals), và có bán kính/alpha tinh tế không lấn thô ra ngoài biên sân.
 
@@ -32,6 +32,7 @@ Người chơi đánh giá 80% chất lượng game thể thao qua những gì m
 
 ## 4. Hitstop, Squash/Stretch & Âm thanh Procedural
 
+- **Thời lượng và ngưỡng hitstop đang đóng băng** (`docs/UPGRADE-PLAN.md`, P2.5): đổi là đổi nhịp bấm.
 - **Hitstop cục bộ không bao giờ được nuốt input:**
   - Trong thời gian `hitstop_left > 0`, tạm dừng `m.tick()` nhưng **giữ nguyên pulse trong `cmd`**, không ghi đè cú bấm trước bằng cú bấm sau, không làm mất hướng di chuyển khi người chơi đang `dive`, và không can thiệp `Engine.time_scale` (tránh xung đột slow-mo cuối điểm).
 - **Squash/Stretch cầu (`shuttle_view.gd`):** Biến dạng ngắn theo trục bay khi smash/kill để tăng cảm giác lực nổ rồi hồi mượt theo hàm mũ.

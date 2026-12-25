@@ -111,7 +111,7 @@ func _drive(scene: String, side: float, dir: Vector3, speed: float, accel: float
 				a.vel = a.vel.move_toward(wish, accel * TICK)
 			if scene == "aim":
 				a.swing_charging = t < stop_at
-				a.aim = a.pos + Vector3(4.0 if int(t / 0.5) % 2 == 0 else -4.0, 0, -2.0 * side)
+				a.aim = 4.5 if int(t / 0.5) % 2 == 0 else -4.5      # far past the lines: the widest turn the view can be asked for
 			a.pos += a.vel * TICK
 			if a.vel.length() > 0.5:
 				a.stride += a.vel.length() * TICK * 2.4
