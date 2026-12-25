@@ -1,0 +1,13 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+case 4 safe/clear: pose error: reach
+case 6 soft/drop: pose error: reach
+case 9 attack/smash: pose error: reach
+case 10 attack/jump_smash: pose error: reach
+case 11 safe/jump_smash: pose error: reach
+case 12 attack/half: pose error: reach
+case 13 safe/half: pose error: reach
+case 18 soft/drop: pose error: reach
+case 20 safe/clear: pose error: reach
+case 21 soft/drop: pose error: reach
+v2 matches the review's expectation in 14/24 cases

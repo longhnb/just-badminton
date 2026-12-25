@@ -3,6 +3,7 @@ extends Node3D
 ## rate and wires the view modules together. Rules live in match_sim.gd, looks in the *_view /
 ## hud / arena modules, so this file is orchestration only.
 const Match = preload("res://src/match_sim.gd")
+const Flight = preload("res://src/flight.gd")
 const AI = preload("res://src/ai.gd")
 const Command = preload("res://src/command.gd")
 const Athlete = preload("res://src/athlete.gd")
@@ -15,20 +16,42 @@ const Fx = preload("res://src/fx.gd")
 const ShuttleView = preload("res://src/shuttle_view.gd")
 const CourtMarkers = preload("res://src/court_markers.gd")
 const Settings = preload("res://src/settings.gd")
-const Telemetry = preload("res://src/v2/telemetry.gd")
-const InputMap2 = preload("res://src/v2/input_map.gd")
-const InputEcho = preload("res://src/v2/input_echo.gd")
-const Outcome = preload("res://src/v2/outcome.gd")
+const Telemetry = preload("res://src/telemetry.gd")
+const InputAdapter = preload("res://src/input_map.gd")
+const InputEcho = preload("res://src/input_echo.gd")
+const Outcome = preload("res://src/outcome.gd")
+const ResetLog = preload("res://src/reset_log.gd")
+const Drill = preload("res://src/drill.gd")
 
 enum State { MENU, PLAY, PAUSE }
 
 const SLOWMO_SCALE := 0.32
+const AIM_SENS := 2.0        # 2.0: half a screen of mouse travel sweeps from one side line to the other
 const SLOWMO_SECONDS := 1.05
+# hitstop: the sim holds still on a heavy contact (no tick, pulses stay latched, time scale untouched)
+const HITSTOP_HEAVY := 0.032     # a well-timed smash, or a net kill
+const HITSTOP_LIGHT := 0.016     # a half smash or drive that leaves the racket fast
+const HITSTOP_SMASH_Q := 0.78
+const HITSTOP_FAST := 26.0       # m/s
+const SWEET_Q := 0.85            # contact quality that rings, and below DULL_Q one that knocks
+const DULL_Q := 0.60
+const SQUEAK_GAP := 0.28         # seconds of match time between shoe squeaks
+const CHEER_RALLY := 10
+const PRESS_LOG := "user://press_log.csv"
+const HEADLESS_PRESS_LOG := "user://press_log_headless.csv"      # tests and CI: nobody is playing
 const QUIPS_WIN := ["nice one", "ugh", "wow ok", "good shot"]
 const QUIPS_LOSE := ["gg ez", "too easy", "nice try", "lol"]
 
 var state: int = State.MENU
 var m: Match
+var reset_log := ResetLog.new()
+var match_seq := 0
+var log_written := 0             # rows of m.log_rows already in the press log
+var press_log := HEADLESS_PRESS_LOG if DisplayServer.get_name() == "headless" else PRESS_LOG
+var seen_match: Match          # watchdog: the Match / score every logged path left behind
+var seen_score: Array = [0, 0]
+var seen_phase := ""
+var hud_was_wrong := false
 var ai: AI
 var demo_ai: AI
 var cmd := Command.new()
@@ -48,37 +71,37 @@ var sfx := {}
 var voices: Array[AudioStreamPlayer] = []
 var voice_i := 0
 
-var mouse_pos := Vector2(640, 220)
-var sprint_latch := false
-# gameplay_v2 feature flag. Off by default. On: `--v2` on the command line, GAMEPLAY_V2=1 in the environment,
-# or `?v2=1` in the web URL. Off again: `--v1`, unset it, or drop the query. Nothing is persisted.
-var v2 := false
-var aim_ready := false
-var mouse_dirty := false
-# v2 key-light overlay (local observer, bottom left). `H` hides / shows it, `--nokeys` / `?keys=0` start hidden.
+var mouse_want := Input.MOUSE_MODE_VISIBLE
+var captured := false       # the game held the mouse on the last frame
+# Key-light overlay (local observer, bottom left). `H` hides / shows it, `--nokeys` / `?keys=0` start hidden.
 # Practice: `T`, `--practice`, `?practice=1` or PRACTICE=1 show the sim's confirmed result under the keys.
 var show_keys := true
 var practice := false
-var binder: InputMap2
+var binder: InputAdapter
 var echo: Control
 var demo_echo: PackedStringArray = []
 var demo_result := ""
-var last_w := -9.0
 var tab_held := false
 var dust_t := 0.0
 var phase_prev := -1
 var slow_left := 0.0
+var hitstop_left := 0.0
+var dive_heading := Vector2.ZERO # keys held with a dive asked for during a hitstop
+var step_was := ""               # footwork phase and missed swings on the last tick: sounds start on the change
+var missed_was := [false, false]
+var squeak_ready := 0.0
 var spot_world := Vector3.ZERO
 
-# dev harness: --demo --level= --points= --venue= --pose=dive|bam|charge --cam=x,y,z,lx,ly,lz,fov --shots=t1,t2 --out=dir
+# dev harness: --demo --level= --points= --venue= --cam=x,y,z,lx,ly,lz,fov --shots=t1,t2 --out=dir
 var demo := false
+var drill: Drill
+var drill_id := ""
+var drill_arg := ""
 var demo_fx := false     # --fx: keep slow-mo in demo runs
 var demo_tab := false    # --tab: show the stats board
 var shots: Array = []
 var out_dir := ""
 var demo_frame := 0
-var pose := ""
-var pose_cmd := Command.new()
 var probe := {"frames": 0, "off": 0, "worst_run": 0, "run": 0}
 
 func _ready() -> void:
@@ -86,18 +109,12 @@ func _ready() -> void:
 	level = prefs.level
 	points = prefs.points
 	venue = prefs.venue
-	v2 = OS.get_environment("GAMEPLAY_V2") == "1"
 	practice = OS.get_environment("PRACTICE") == "1"
 	if OS.has_feature("web"):
-		v2 = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('v2')")) == "1"
 		practice = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('practice')")) == "1"
 		show_keys = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('keys')")) != "0"
 	for a in OS.get_cmdline_user_args():
-		if a == "--v2":
-			v2 = true
-		elif a == "--v1":
-			v2 = false
-		elif a == "--practice":
+		if a == "--practice":
 			practice = true
 		elif a == "--nokeys":
 			show_keys = false
@@ -107,6 +124,8 @@ func _ready() -> void:
 			demo_result = a.substr(14)
 		elif a == "--demo":
 			demo = true
+		elif a.begins_with("--drill="):
+			drill_arg = a.substr(8)
 		elif a == "--fx":
 			demo_fx = true
 		elif a == "--tab":
@@ -119,20 +138,22 @@ func _ready() -> void:
 		elif a.begins_with("--cam="):
 			for s in a.substr(6).split(","):
 				cam.override.append(float(s))
-		elif a.begins_with("--pose="):
-			pose = a.substr(7)
 		elif a.begins_with("--venue="):
 			venue = a.substr(8)
 		elif a.begins_with("--level="):
 			level = a.substr(8)
 		elif a.begins_with("--points="):
 			points = int(a.substr(9))
-	Hud.v2 = v2
 	_build_world()
 	add_child(hud)
 	_build_echo()
-	hud.play_pressed.connect(start_play)
-	hud.menu_pressed.connect(show_menu)
+	hud.play_pressed.connect(func():
+		if drill != null:
+			start_drill(drill_id, "drill_again")
+		else:
+			start_play("play_button"))
+	hud.menu_pressed.connect(show_menu.bind("menu_button"))
+	hud.drill_selected.connect(func(id: String): start_drill(id, "drill_button"))
 	hud.level_selected.connect(func(l: String): level = l; _save_prefs())
 	hud.points_selected.connect(func(p: int): points = p; _save_prefs())
 	hud.venue_selected.connect(func(v: String): set_venue(v); _save_prefs())
@@ -142,28 +163,41 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		voices.append(p)
-	new_match()
-	if demo:
-		start_play()
+	new_match("ready")
+	if drill_arg != "":
+		start_drill(drill_arg, "ready_drill")
+	elif demo:
+		start_play("ready_demo")
 	else:
-		show_menu()
+		show_menu("ready_menu")
 
 func _exit_tree() -> void:
+	reset_log.write("scene_exit", _log_info(_snapshot()))
 	Engine.time_scale = 1.0
+	_close_log()
+
+func _close_log() -> void:
+	if m != null:
+		m.cancel_pending(0, "restart")
 	_dump_log()
 
-## gameplay_v2 telemetry: one CSV row per resolved press, local file only (nothing is sent anywhere).
+## Telemetry: one CSV row per resolved press, local file only (nothing is sent anywhere).
+## Only the rows not yet on disk are added, so it is safe to call at every pause.
+## When the match is about to be thrown away, the press still waiting for contact is closed first.
 func _dump_log() -> void:
-	if v2 and m != null and not m.log_rows.is_empty() and not demo:
-		Telemetry.write("user://gameplay_v2_log.csv", m.log_rows)
+	if m == null or demo or drill != null or m.log_rows.size() <= log_written:
+		return
+	var fresh: Array = m.log_rows.slice(log_written)
+	for row: Dictionary in fresh:
+		row["session"] = reset_log.session
+	if Telemetry.append(press_log, fresh):
+		log_written = m.log_rows.size()      # a failed write is tried again at the next dump
 
 func _build_echo() -> void:
-	if not v2:
-		return
 	echo = InputEcho.new()
 	echo.listen_directly = false
 	echo.show_modifier = true
-	echo.show_result = practice
+	echo.show_result = practice or drill != null
 	hud.add_child(echo)
 	echo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	echo.set_active(false)
@@ -187,8 +221,8 @@ func _sync_echo() -> void:
 			echo.show_result = true
 			echo.show_outcome(demo_result)
 
-func _on_v2_outcome(player: int, code: String, info: Dictionary) -> void:
-	if echo == null or not practice or player != 0 or not m.is_human[0]:
+func _on_press_outcome(player: int, code: String, info: Dictionary) -> void:
+	if echo == null or (not practice and drill == null) or player != 0 or not m.is_human[0]:
 		return
 	var label := ""
 	match code:
@@ -202,7 +236,7 @@ func _on_v2_outcome(player: int, code: String, info: Dictionary) -> void:
 		echo.show_outcome(label)
 
 func _save_prefs() -> void:
-	if not demo:
+	if not demo and drill == null:
 		Settings.save_prefs(level, points, venue)
 
 # ------------------------------------------------------------------ world
@@ -258,15 +292,22 @@ func set_venue(v: String) -> void:
 	_apply_venue_env()
 	hud.select_venue(v)
 
-func new_match() -> void:
-	m = Match.new(points, 0, v2)
-	aim_ready = false
+func new_match(reason := "direct", next_state := -1) -> void:
+	var before := _snapshot()
+	_close_log()         # the match being replaced takes its unsaved rows with it otherwise
+	log_written = 0
+	m = Match.new(points, 0)
+	match_seq += 1
+	m.match_id = match_seq
+	_watch_sync()
+	reset_log.write(reason, _log_info(before, next_state))
 	ai = AI.new(1, level, randi() % 1000)
 	demo_ai = AI.new(0, "hard", 11)
 	cmd = Command.new()
-	binder = InputMap2.new(cmd)
+	binder = InputAdapter.new(cmd)
+	binder.q_held = Input.is_key_pressed(KEY_Q)
 	m.is_human = [not demo, false]
-	m.v2_outcome.connect(_on_v2_outcome)
+	m.press_outcome.connect(_on_press_outcome)
 	if echo != null:
 		echo.clear_state()
 	m.hit.connect(_on_hit)
@@ -275,33 +316,95 @@ func new_match() -> void:
 	m.landed.connect(_on_landed)
 	m.net_touched.connect(func(_at): play("net"); cam.kick(0.05))
 	m.finished.connect(_on_finished)
-	shuttle_view.clear_trail()
+	shuttle_view.reset_effects()
+	hitstop_left = 0.0
+	dive_heading = Vector2.ZERO
+	step_was = ""
+	missed_was = [false, false]
+	squeak_ready = 0.0
 	cam.snap_to(m)
 	phase_prev = -1
 	_end_slowmo()
 
+# ------------------------------------------------------------------ reset diagnostics
+func _state_name(s := -1) -> String:
+	var name: String = State.keys()[state if s < 0 else s]
+	return name if m == null else "%s/%s" % [name, Match.Phase.keys()[m.phase]]
+
+## What an entry reports as "previous": taken before the change, or left over from the last tick.
+func _snapshot() -> Dictionary:
+	if m == null:
+		return {"score": null, "state": _state_name(), "phase": null, "instance": null}
+	return {"score": m.score.duplicate(), "state": _state_name(), "phase": Match.Phase.keys()[m.phase], "instance": str(m.get_instance_id())}
+
+func _log_info(before: Dictionary, next_state := -1) -> Dictionary:
+	# instance ids are strings: they do not survive a round trip through JSON numbers
+	return {"match_id": m.match_id, "previous_score": before.score, "new_score": m.score.duplicate(),
+		"previous_match_state": before.state, "new_match_state": _state_name(next_state),
+		"previous_phase": before.phase, "new_phase": Match.Phase.keys()[m.phase],
+		"previous_match_instance_id": before.instance, "match_instance_id": str(m.get_instance_id()),
+		"scene_instance_id": str(get_instance_id()),
+		"active_scene": get_tree().current_scene.scene_file_path if get_tree().current_scene != null else scene_file_path}
+
+func _watch_sync() -> void:
+	seen_match = m
+	seen_score = m.score.duplicate()
+	seen_phase = Match.Phase.keys()[m.phase]
+
+## Catches a reset that did not come through new_match().
+func _watch_score() -> void:
+	var last := {"score": seen_score, "state": _state_name(), "phase": seen_phase, "instance": str(seen_match.get_instance_id())}
+	if m != seen_match:
+		reset_log.write("untracked_new_match", _log_info(last))
+	elif m.score[0] < seen_score[0] or m.score[1] < seen_score[1]:
+		reset_log.write("score_decreased_in_place", _log_info(last))
+	_watch_sync()
+
 # ------------------------------------------------------------------ flow
-func show_menu() -> void:
+func show_menu(reason := "api") -> void:
+	new_match(reason, State.MENU)
+	drill = null
+	markers.set_drill_zones([])
+	hud.set_drill_active(false)
 	state = State.MENU
-	new_match()
+	if echo != null:
+		echo.show_result = practice
 	hud.clear_chat()
 	hud.set_mode(Hud.Mode.MENU)
 
-func start_play() -> void:
-	new_match()
+func start_play(reason := "api") -> void:
+	new_match(reason, State.PLAY)
+	drill = null
+	markers.set_drill_zones([])
+	hud.set_drill_active(false)
 	state = State.PLAY
+	if echo != null:
+		echo.show_result = practice
 	hud.clear_chat()
 	hud.set_mode(Hud.Mode.PLAY)
 	hud.chat("cpu", "good luck!", Color("ff8fd6"))
 
+func start_drill(id: String, reason := "drill_button") -> void:
+	new_match(reason, State.PLAY)
+	drill_id = id
+	drill = Drill.new(id, randi() % 1000)
+	drill.setup(m)
+	state = State.PLAY
+	if echo != null:
+		echo.show_result = true
+	hud.clear_chat()
+	hud.set_drill_active(true)
+	hud.set_mode(Hud.Mode.PLAY)
+	markers.set_drill_zones(drill.zones())
+	cam.snap_to(m)
+
 func _pause() -> void:
 	state = State.PAUSE
 	hud.set_mode(Hud.Mode.PAUSE)
-	if v2:
-		# a command still waiting for its contact must not wake up after the pause
-		cmd.clear_pulses()
-		m.v2_cancel_pending(0, "pause")
-		_dump_log()
+	# a command still waiting for its contact must not wake up after the pause
+	cmd.clear_pulses()
+	m.cancel_pending(0, "pause")
+	_dump_log()
 
 # ------------------------------------------------------------------ audio + events
 func play(name: String, pitch := 1.0, vol := 0.0) -> void:
@@ -312,35 +415,80 @@ func play(name: String, pitch := 1.0, vol := 0.0) -> void:
 	p.volume_db = vol
 	p.play()
 
-func _on_hit(i: int, kind: String, _speed: float, q: float, at: Vector3) -> void:
+func _on_hit(i: int, kind: String, speed: float, q: float, at: Vector3) -> void:
+	var stop := _hitstop_for(kind, speed, q)
+	if stop > 0.0:
+		hitstop_left = stop
+		shuttle_view.impact_squash(stop / HITSTOP_HEAVY)
 	match kind:
-		"smash", "slice":
-			play("smash", 0.9 + 0.2 * q)
+		"smash":
+			play("smash", 0.8 + 0.35 * q, lerpf(-5.0, 0.0, q))
 			cam.kick(0.18 * q, 7.0 * q)
 		"kill", "half_smash":
-			play("hit", 1.2)
+			_play_contact(kind, q, "hit", 1.2)
 			cam.kick(0.06)
 		"drive", "push":
-			play("hit", 1.15)
+			_play_contact(kind, q, "hit", 1.15)
 			cam.kick(0.05)
 		"clear", "lift", "serve_long":
-			play("hit", 0.95 + 0.2 * q)
+			_play_contact(kind, q, "hit", 0.95 + 0.2 * q)
 		_:
-			play("hit_soft", 0.9 + 0.2 * q, -3.0)
+			_play_contact(kind, q, "hit_soft", 0.9 + 0.2 * q, -3.0)
 	fx.burst(at, Color.WHITE if q < 0.85 else Color("7fe8ff"), 0.5 + 0.5 * q)
+	# only the stand-out strokes fly in the world; stroke names are in the practice box
 	if kind == "smash" and q > 0.8:
-		fx.label(at + Vector3(0, 0.5, 0), "SMASH!", Color("ffec5c"))
+		_shout(i, at, "SMASH!", Color("ffec5c"))
 	elif i == 0 and q > 0.93 and m.rally > 0:
-		fx.label(at + Vector3(0, 0.5, 0), "NICE!", Color("7fe8ff"))
-	elif i == 0 and m.rally > 0 and kind not in ["serve_short", "serve_long"]:
-		fx.label(at + Vector3(0, 0.5, 0), m.ath[0].last_label, Color.WHITE if q > 0.6 else Color("ffb4a8"))
-	if m.rally in [8, 14, 20] and i == 1:
+		_shout(i, at, "NICE!", Color("7fe8ff"))
+	if drill == null and m.rally in [8, 14, 20] and i == 1:
 		hud.chat("cpu", "what a rally!", Color("ff8fd6"))
 
+## `clean` is the stroke's own sound. A mishit knocks on any stroke; only a full swing
+## (clear, lift, drive) has a sweet-spot ping.
+func _play_contact(kind: String, q: float, clean: String, pitch: float, vol := 0.0) -> void:
+	var sound := clean
+	if q >= SWEET_Q and kind in ["clear", "lift", "drive"]:
+		sound = "hit_sweet"
+	elif q < DULL_Q:
+		sound = "hit_dull"
+	play(sound, pitch, vol)
+
+## Sounds read off the athletes after a tick: the hard stop of your shoes, a swing that met nothing.
+func _footwork_and_miss_sounds() -> void:
+	var step: String = m.ath[0].steps.phase
+	if step == "plant" and step_was != "plant" and m.time >= squeak_ready:
+		play("squeak", 1.0, -10.0)
+		squeak_ready = m.time + SQUEAK_GAP
+	step_was = step
+	for i in 2:
+		var a: Athlete = m.ath[i]
+		# the forward stroke has run its course and the cork was never struck
+		var missed := a.swinging and not a.swing_hit and a.swing_t >= Athlete.SWING_FWD - 1e-6
+		if missed and not missed_was[i]:
+			play("whiff", 1.0, -6.0)
+		missed_was[i] = missed
+
+static func _hitstop_for(kind: String, speed: float, q: float) -> float:
+	if kind == "kill" or (kind == "smash" and q >= HITSTOP_SMASH_Q):
+		return HITSTOP_HEAVY
+	if (kind == "half_smash" or kind == "drive") and speed > HITSTOP_FAST:
+		return HITSTOP_LIGHT
+	return 0.0
+
+## Above the hitter's head and off to the racket side, so it never covers the character.
+func _shout(i: int, at: Vector3, text: String, col: Color) -> void:
+	var body: Vector3 = m.ath[i].pos
+	var side := 1.0 if at.x >= body.x else -1.0
+	fx.label(body + Vector3(side * 0.9, 2.4, 0.0), text, col)
+
 func _on_scored(w: int, reason: String) -> void:
+	if drill != null:
+		return
 	hud.call_out(_call_text(reason) + "!", Color("ff2fb4") if w == 0 else Color("7a5cff"))
 	hud.show_points(m.score[0], m.score[1], w)
 	play("point" if w == 0 else "lose")
+	if m.rally >= CHEER_RALLY or (m.last_hitter == w and m.ath[w].last_kind in ["smash", "kill"]):
+		play("crowd_cheer", 1.0, -9.0)
 	if randf() < 0.45:
 		hud.chat("cpu", (QUIPS_WIN if w == 0 else QUIPS_LOSE).pick_random(), Color("ff8fd6"))
 	var decisive: bool = m.score[w] >= m.target_score - 1 and m.score[w] - m.score[1 - w] >= 1
@@ -361,6 +509,8 @@ func _on_landed(at: Vector3, _inside: bool) -> void:
 	fx.burst(Vector3(at.x, 0.03, at.z), Color.WHITE, 0.4, true)
 
 func _on_finished(w: int) -> void:
+	if drill != null:
+		return
 	state = State.PAUSE
 	_end_slowmo()
 	_dump_log()
@@ -405,9 +555,10 @@ func _update_slowmo(real_dt: float) -> void:
 
 # ------------------------------------------------------------------ input
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion:
-		mouse_pos = e.position
-		mouse_dirty = true
+	reset_log.record(e)
+	# Q is a held key: follow it on every screen, or a release during pause is lost
+	if binder != null and e is InputEventKey and e.keycode == KEY_Q and not e.echo:
+		binder.q_held = e.pressed
 	if state == State.MENU:
 		return
 	if e is InputEventKey and e.keycode == KEY_TAB and not e.echo:
@@ -420,151 +571,99 @@ func _input(e: InputEvent) -> void:
 			elif state == State.PAUSE and hud.mode == Hud.Mode.PAUSE:
 				state = State.PLAY
 				hud.set_mode(Hud.Mode.PLAY)
-		if e.keycode == KEY_R:
-			start_play()
-			return
-		if v2 and e.keycode == KEY_H:
+		if e.keycode == KEY_H:
 			show_keys = not show_keys
-		if v2 and e.keycode == KEY_T and echo != null:
+		if e.keycode == KEY_T and echo != null and drill == null:
 			practice = not practice
 			echo.show_result = practice
 			hud.call_out("PRACTICE ON" if practice else "PRACTICE OFF", Color("1fae7a"), 1.0)
 	if state != State.PLAY:
 		return
-	if v2:
-		_input_v2(e)
+	# aiming: only how far the mouse went left or right, as a share of the screen width
+	if e is InputEventMouseMotion:
+		cmd.aim = clampf(cmd.aim + e.relative.x / get_viewport().get_visible_rect().size.x * 2.0 * AIM_SENS, -1.0, 1.0)
 		return
-	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				cmd.swing_press = true
-			else:
-				cmd.swing_release = true
-		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
-			cmd.dive = true
-	if e is InputEventKey and not e.echo:
-		if e.keycode == KEY_SPACE:
-			if e.pressed:
-				cmd.jump_press = true
-			else:
-				cmd.jump_release = true
-		elif (e.keycode == KEY_Q or e.keycode == KEY_E) and e.pressed:
-			cmd.dive = true
-		elif e.keycode == KEY_W or e.keycode == KEY_UP:
-			if e.pressed:
-				var now := Time.get_ticks_msec() / 1000.0
-				if now - last_w < 0.26:
-					sprint_latch = true
-				last_w = now
-			else:
-				sprint_latch = false
-
-## gameplay_v2: every action is ONE pulse on the press edge. Releases and key repeat do nothing.
-## The Command and the key lights come from the same adapter call, so they cannot disagree.
-func _input_v2(e: InputEvent) -> void:
+	# a browser only hands over the mouse on a click
+	if e is InputEventMouseButton and e.pressed and not captured and not demo and DisplayServer.has_feature(DisplayServer.FEATURE_MOUSE):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# every action is ONE pulse on the press edge (releases and key repeat do nothing), and the
+	# Command and the key lights come from the same adapter call, so they cannot disagree
+	var waiting := [cmd.hit, cmd.hit_src, cmd.hit_mod]
 	var lights := binder.feed(e)
+	# in a freeze the first press stands, as it would have had the sim taken it at once
+	if hitstop_left > 0.0 and waiting[0] != "":
+		cmd.hit = waiting[0]
+		cmd.hit_src = waiting[1]
+		cmd.hit_mod = waiting[2]
 	if echo != null:
 		for l: Array in lights:
 			echo.observe(l[0], l[1], l[2])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		reset_log.note("focus_out")
 		cmd.clear_pulses()
 		if binder != null:
 			binder.q_held = false
-		cmd.swing_down = false
-		cmd.jump_down = false
-		sprint_latch = false
 		if state == State.PLAY and not demo:
 			_pause()
 
-func _poll_keys() -> void:
+func _keys_heading() -> Vector2:
 	var mv := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
-	cmd.key = mv
-	cmd.move = mv.limit_length(1.0)
-	cmd.sprint = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or sprint_latch
-	cmd.swing_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	cmd.jump_down = Input.is_key_pressed(KEY_SPACE)
-	if cmd.dive:
-		var d := mv
-		if d.length() < 0.1:
-			d = Vector2(m.shuttle.x - m.ath[0].pos.x, m.shuttle.z - m.ath[0].pos.z)
-		cmd.dive_dir = d
+	return mv.limit_length(1.0)
 
-## Dev harness: scripted human inputs so poses can be captured deterministically.
-func _pose_commands() -> Command:
-	var c := pose_cmd
-	c.clear_pulses()
-	var a: Athlete = m.ath[0]
-	c.aim = Vector3(1.5, 0, -4.5)
-	var t := m.time
-	if pose == "dive":
-		c.move = Vector2(1, 0)
-		c.dive_dir = Vector2(1, 0)
-		c.dive = t > 1.0 and t < 1.01
-	elif pose == "bam":
-		c.move = Vector2.ZERO
-		if t > 1.0 and not a.jump_charging and a.grounded and t < 1.1:
-			c.jump_press = true
-		c.jump_down = a.jump_charging and not a.bam_window() or (t > 1.0 and t < 1.1)
-		if a.bam_window():
-			c.jump_down = false
-			c.jump_release = true
-	elif pose == "charge":
-		c.move = Vector2.ZERO
-		c.swing_down = t > 1.2
-		c.swing_press = t > 1.2 and t < 1.21
-	return c
+## The mouse is held while a match is being played. Losing it there (Esc in a browser) pauses.
+func _watch_capture(held: bool) -> void:
+	if captured and not held and state == State.PLAY and not demo:
+		_pause()
+	captured = held
 
-func aim_from_mouse() -> Vector3:
-	var o := cam.project_ray_origin(mouse_pos)
-	var d := cam.project_ray_normal(mouse_pos)
-	var p: Vector3
-	if d.y < -0.004:
-		p = o - d * (o.y / d.y)
-	else:
-		p = o + Vector3(d.x, 0, d.z).normalized() * 60.0
-	if Vector2(p.x - o.x, p.z - o.z).length() > 60.0:
-		p = o + Vector3(d.x, 0, d.z).normalized() * 60.0
-	p.y = 0.0
-	p.x = clampf(p.x, -8.0, 8.0)
-	p.z = clampf(p.z, -16.0, 13.0)
-	return p
+func _sync_mouse() -> void:
+	var want := Input.MOUSE_MODE_CAPTURED if state == State.PLAY and not demo else Input.MOUSE_MODE_VISIBLE
+	if want != mouse_want and DisplayServer.has_feature(DisplayServer.FEATURE_MOUSE):
+		mouse_want = want
+		Input.mouse_mode = want
+	_watch_capture(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 
 # ------------------------------------------------------------------ loop
 func _physics_process(_dt: float) -> void:
+	_watch_score()
 	if state != State.PLAY:
 		return
+	if hitstop_left > 0.0:
+		# nobody thinks or moves, and presses made now are read by the next tick
+		hitstop_left -= Flight.DT
+		if cmd.dive and dive_heading == Vector2.ZERO:
+			dive_heading = _keys_heading()      # the direction may be let go before that tick
+		return
 	var c0: Command = cmd
-	if demo and pose != "":
-		c0 = _pose_commands()
-	elif demo:
+	if demo:
 		c0 = demo_ai.think(m)
 	else:
-		_poll_keys()
-		if not v2 or mouse_dirty or not aim_ready:
-			# v2: the aim only follows the POINTER; a moving camera never drags the target with it
-			cmd.aim = aim_from_mouse()
-			mouse_dirty = false
-			aim_ready = true
-	var c1: Command = ai.think(m)
+		cmd.move = _keys_heading()
+		if cmd.dive and dive_heading != Vector2.ZERO:
+			cmd.move = dive_heading
+		dive_heading = Vector2.ZERO
 	var before: bool = m.ath[0].grounded
-	m.tick(c0, c1)
+	if drill != null:
+		drill.step(m, c0)
+		if drill.done:
+			state = State.PAUSE
+			hud.show_drill_end(drill.title(), drill.returned, drill.in_zone, drill.total)
+	else:
+		var c1: Command = ai.think(m)
+		m.tick(c0, c1)
 	if not demo:
 		cmd.clear_pulses()
 	var a0: Athlete = m.ath[0]
 	if before and not a0.grounded:
-		play("bam" if a0.bam else "jump", 1.0, -4.0)
-		if a0.bam:
-			fx.label(a0.pos + Vector3(0, 2.0, 0), "BAM!", Color.WHITE)
-			cam.kick(0.12)
+		play("jump", 1.0, -4.0)
 	elif not before and a0.grounded:
 		play("land", 1.0, -8.0)
-	if a0.dive_t > 0.0 and a0.dive_t > Athlete.DIVE_TIME - Athlete.DT * 1.5:
-		play("dive", 1.0, -4.0)
-	if m.phase != phase_prev:
+	_footwork_and_miss_sounds()
+	if drill == null and m.phase != phase_prev:
 		if m.phase == Match.Phase.SERVE:
 			_announce_pressure()
 		phase_prev = m.phase
@@ -573,30 +672,47 @@ func _process(dt: float) -> void:
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)
 	m.frame_ms = real_dt * 1000.0
 	_sync_echo()
+	_sync_mouse()
 	_update_slowmo(real_dt)
-	for i in 2:
-		chars[i].update(m.ath[i], m.shuttle, dt)
 	var playing := state == State.PLAY
-	shuttle_view.update(m, cam, dt, playing)
-	markers.update(m, dt, playing or state == State.PAUSE)
-	_dust(dt)
-	cam.follow(m, dt)
+	# the picture is between the last two physics ticks; with the sim stopped it is the current one
+	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if playing else 1.0
+	if playing and hitstop_left > 0.0:
+		alpha = 0.0      # hold on the contact point instead of replaying the last tick over and over
+	var shuttle_at: Vector3 = m.prev_shuttle.lerp(m.shuttle, alpha)
+	var at: Array[Vector3] = []
+	for i in 2:
+		at.append(m.ath[i].prev_pos.lerp(m.ath[i].pos, alpha))
+		chars[i].update(m.ath[i], shuttle_at, dt, at[i])
+	shuttle_view.update(m, cam, dt, playing, shuttle_at)
+	markers.update(m, dt, playing or state == State.PAUSE, binder != null and binder.q_held, at[0])
+	_dust(dt, at[0])
+	cam.follow(m, dt, at[0], shuttle_at)
 	fx.tick(dt, cam.global_position)
-	hud.refresh(m, cam)
+	hud.refresh(m, cam, shuttle_at)
+	if drill != null:
+		hud.refresh_drill(drill.title(), drill.index + 1, drill.total, drill.returned, drill.in_zone, drill.last_reason)
+		markers.set_drill_zones(drill.zones())
+		hud_was_wrong = false
+	else:
+		var hud_wrong: bool = hud.score_mismatch(m)
+		if hud_wrong and not hud_was_wrong:
+			reset_log.write("hud_mismatch", _log_info(_snapshot()))
+		hud_was_wrong = hud_wrong
 	if tab_held or demo_tab:
 		hud.set_tab(true, m)
 	_demo_tick()
 
-func _dust(dt: float) -> void:
+func _dust(dt: float, at: Vector3) -> void:
 	dust_t -= dt
 	var a: Athlete = m.ath[0]
 	if state == State.PLAY and dust_t <= 0.0 and a.grounded and Vector2(a.vel.x, a.vel.z).length() > 4.2:
 		dust_t = 0.07
-		fx.puff(a.pos)
+		fx.puff(at)
 
 # ------------------------------------------------------------------ capture harness
 func _demo_tick() -> void:
-	if not demo and shots.is_empty():
+	if not demo and drill_arg == "" and shots.is_empty():
 		return
 	demo_frame += 1
 	var t := float(demo_frame) / 60.0

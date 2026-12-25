@@ -17,7 +17,8 @@ static func load_prefs() -> Dictionary:
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
 		return sanitize(null, null, null)
-	return sanitize(cf.get_value("menu", "level", null), cf.get_value("menu", "points", null), cf.get_value("menu", "venue", null))
+	return sanitize(cf.get_value("menu", "level", null), cf.get_value("menu", "points", null),
+		cf.get_value("menu", "venue", null))
 
 static func save_prefs(level: String, points: int, venue: String) -> void:
 	var cf := ConfigFile.new()

@@ -1,0 +1,11 @@
+zone,contacts,old_flagged_pct,new_flagged_pct,old_mean_stretch_when_flagged
+all sweep,6044,35.1,59.0,0.664
+normal high contact (h>=1.86; front 0.25..0.6; |side|<=0.2),334,64.1,0.0,0.704
+h=0.8; front 0.25..0.6; |side|<=0.2,72,0.0,0.0,
+h=1.4; front 0.25..0.6; |side|<=0.2,72,0.0,0.0,
+h=1.7; front 0.25..0.6; |side|<=0.2,72,0.0,0.0,
+h=1.86; front 0.25..0.6; |side|<=0.2,72,0.0,0.0,
+h=1.95; front 0.25..0.6; |side|<=0.2,72,33.3,0.0,0.263
+h=2.05; front 0.25..0.6; |side|<=0.2,72,100.0,0.0,0.554
+h=2.1; front 0.25..0.6; |side|<=0.2,68,100.0,0.0,0.818
+h=2.15; front 0.25..0.6; |side|<=0.2,50,100.0,0.0,0.977

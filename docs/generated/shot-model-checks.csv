@@ -1,0 +1,22 @@
+variant,check,cases,failed,note
+s5b_error_all,clean strike equals nominal bit for bit,1680,0,
+s5b_error_all,speed within the stroke cap,8040,0,
+s5b_error_all,same input gives the same shot,8040,0,
+s5b_error_all,each cause moves pace pitch yaw the stated way,127,0,
+s5b_error_all,each listed cause can be seen at full strain,127,7,net/back (0.11 m) net/forward (0.14 m) block/back (0.29 m) smash/forward (0.29 m) jump_smash/forward (0.19 m) half/forward (0.29 m) kill/forward (0.14 m)
+s5b_error_all,can_clear agrees with solve().clean,6000,0,
+s5b_error_all,accept: every miss of the target carries a fault,810,0,misses=183
+s7_aim,clean strike equals nominal bit for bit,1680,0,
+s7_aim,speed within the stroke cap,8040,0,
+s7_aim,same input gives the same shot,8040,0,
+s7_aim,each cause moves pace pitch yaw the stated way,127,0,
+s7_aim,each listed cause can be seen at full strain,127,7,net/back (0.11 m) net/forward (0.14 m) block/back (0.29 m) smash/forward (0.29 m) jump_smash/forward (0.19 m) half/forward (0.29 m) kill/forward (0.14 m)
+s7_aim,can_clear agrees with solve().clean,6000,0,
+s7_aim,accept: every miss of the target carries a fault,810,0,misses=183
+s8_cost,clean strike equals nominal bit for bit,1680,0,
+s8_cost,speed within the stroke cap,8040,0,
+s8_cost,same input gives the same shot,8040,0,
+s8_cost,each cause moves pace pitch yaw the stated way,127,0,
+s8_cost,each listed cause can be seen at full strain,127,7,net/back (0.11 m) net/forward (0.14 m) block/back (0.29 m) smash/forward (0.29 m) jump_smash/forward (0.19 m) half/forward (0.29 m) kill/forward (0.14 m)
+s8_cost,can_clear agrees with solve().clean,6000,0,
+s8_cost,accept: every miss of the target carries a fault,810,0,misses=183

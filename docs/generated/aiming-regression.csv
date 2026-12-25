@@ -1,0 +1,171 @@
+phase,player,server_points,stroke,aim,ring_x_local,target_x_local,landed_x_local,landed_depth,result
+rally,0,,clear,-1.00,-3.008,-3.008,-3.008,7.800,clean
+rally,0,,clear,-0.50,-1.504,-1.504,-1.504,7.800,clean
+rally,0,,clear,0.00,0.000,0.000,-0.000,7.800,clean
+rally,0,,clear,0.50,1.504,1.504,1.504,7.800,clean
+rally,0,,clear,1.00,3.008,3.008,3.008,7.800,clean
+rally,0,,lift,-1.00,-3.008,-3.008,-3.008,7.800,clean
+rally,0,,lift,-0.50,-1.504,-1.504,-1.504,7.800,clean
+rally,0,,lift,0.00,0.000,0.000,-0.000,7.800,clean
+rally,0,,lift,0.50,1.504,1.504,1.504,7.800,clean
+rally,0,,lift,1.00,3.008,3.008,3.008,7.800,clean
+rally,0,,drive,-1.00,-3.008,-3.008,-3.008,7.440,clean
+rally,0,,drive,-0.50,-1.504,-1.504,-1.504,7.440,clean
+rally,0,,drive,0.00,0.000,0.000,-0.000,7.440,clean
+rally,0,,drive,0.50,1.504,1.504,1.504,7.440,clean
+rally,0,,drive,1.00,3.008,3.008,3.008,7.440,clean
+rally,0,,push,-1.00,-3.008,-3.008,-3.008,5.400,clean
+rally,0,,push,-0.50,-1.504,-1.504,-1.504,5.400,clean
+rally,0,,push,0.00,0.000,0.000,-0.000,5.400,clean
+rally,0,,push,0.50,1.504,1.504,1.504,5.400,clean
+rally,0,,push,1.00,3.008,3.008,3.008,5.400,clean
+rally,0,,drop,-1.00,-3.008,-3.008,-3.008,0.960,clean
+rally,0,,drop,-0.50,-1.504,-1.504,-1.504,0.960,clean
+rally,0,,drop,0.00,0.000,0.000,-0.000,0.960,clean
+rally,0,,drop,0.50,1.504,1.504,1.504,0.960,clean
+rally,0,,drop,1.00,3.008,3.008,3.008,0.960,clean
+rally,0,,net,-1.00,-3.008,-3.008,-3.008,0.600,clean
+rally,0,,net,-0.50,-1.504,-1.504,-1.504,0.600,clean
+rally,0,,net,0.00,0.000,0.000,-0.000,0.600,clean
+rally,0,,net,0.50,1.504,1.504,1.504,0.600,clean
+rally,0,,net,1.00,3.008,3.008,3.008,0.600,clean
+rally,0,,block,-1.00,-3.008,-3.008,-3.008,1.680,clean
+rally,0,,block,-0.50,-1.504,-1.504,-1.504,1.680,clean
+rally,0,,block,0.00,0.000,0.000,-0.000,1.680,clean
+rally,0,,block,0.50,1.504,1.504,1.504,1.680,clean
+rally,0,,block,1.00,3.008,3.008,3.008,1.680,clean
+rally,0,,smash,-1.00,-3.008,-3.008,-3.008,2.400,clean
+rally,0,,smash,-0.50,-1.504,-1.504,-1.504,2.400,clean
+rally,0,,smash,0.00,0.000,0.000,-0.000,2.400,clean
+rally,0,,smash,0.50,1.504,1.504,1.504,2.400,clean
+rally,0,,smash,1.00,3.008,3.008,3.008,2.400,clean
+rally,0,,jump_smash,-1.00,-3.008,-3.008,-3.008,1.800,clean
+rally,0,,jump_smash,-0.50,-1.504,-1.504,-1.504,1.800,clean
+rally,0,,jump_smash,0.00,0.000,0.000,-0.000,1.800,clean
+rally,0,,jump_smash,0.50,1.504,1.504,1.504,1.800,clean
+rally,0,,jump_smash,1.00,3.008,3.008,3.008,1.800,clean
+rally,0,,half,-1.00,-3.008,-3.008,-3.008,3.000,clean
+rally,0,,half,-0.50,-1.504,-1.504,-1.504,3.000,clean
+rally,0,,half,0.00,0.000,0.000,-0.000,3.000,clean
+rally,0,,half,0.50,1.504,1.504,1.504,3.000,clean
+rally,0,,half,1.00,3.008,3.008,3.008,3.000,clean
+rally,0,,kill,-1.00,-3.008,-3.008,-3.008,1.500,clean
+rally,0,,kill,-0.50,-1.504,-1.504,-1.504,1.500,clean
+rally,0,,kill,0.00,0.000,0.000,-0.000,1.500,clean
+rally,0,,kill,0.50,1.504,1.504,1.504,1.500,clean
+rally,0,,kill,1.00,3.008,3.008,3.008,1.500,clean
+rally,1,,clear,-1.00,-3.008,-3.008,-3.008,7.800,clean
+rally,1,,clear,-0.50,-1.504,-1.504,-1.504,7.800,clean
+rally,1,,clear,0.00,0.000,0.000,-0.000,7.800,clean
+rally,1,,clear,0.50,1.504,1.504,1.504,7.800,clean
+rally,1,,clear,1.00,3.008,3.008,3.008,7.800,clean
+rally,1,,lift,-1.00,-3.008,-3.008,-3.008,7.800,clean
+rally,1,,lift,-0.50,-1.504,-1.504,-1.504,7.800,clean
+rally,1,,lift,0.00,0.000,0.000,-0.000,7.800,clean
+rally,1,,lift,0.50,1.504,1.504,1.504,7.800,clean
+rally,1,,lift,1.00,3.008,3.008,3.008,7.800,clean
+rally,1,,drive,-1.00,-3.008,-3.008,-3.008,7.440,clean
+rally,1,,drive,-0.50,-1.504,-1.504,-1.504,7.440,clean
+rally,1,,drive,0.00,0.000,0.000,-0.000,7.440,clean
+rally,1,,drive,0.50,1.504,1.504,1.504,7.440,clean
+rally,1,,drive,1.00,3.008,3.008,3.008,7.440,clean
+rally,1,,push,-1.00,-3.008,-3.008,-3.008,5.400,clean
+rally,1,,push,-0.50,-1.504,-1.504,-1.504,5.400,clean
+rally,1,,push,0.00,0.000,0.000,-0.000,5.400,clean
+rally,1,,push,0.50,1.504,1.504,1.504,5.400,clean
+rally,1,,push,1.00,3.008,3.008,3.008,5.400,clean
+rally,1,,drop,-1.00,-3.008,-3.008,-3.008,0.960,clean
+rally,1,,drop,-0.50,-1.504,-1.504,-1.504,0.960,clean
+rally,1,,drop,0.00,0.000,0.000,-0.000,0.960,clean
+rally,1,,drop,0.50,1.504,1.504,1.504,0.960,clean
+rally,1,,drop,1.00,3.008,3.008,3.008,0.960,clean
+rally,1,,net,-1.00,-3.008,-3.008,-3.008,0.600,clean
+rally,1,,net,-0.50,-1.504,-1.504,-1.504,0.600,clean
+rally,1,,net,0.00,0.000,0.000,-0.000,0.600,clean
+rally,1,,net,0.50,1.504,1.504,1.504,0.600,clean
+rally,1,,net,1.00,3.008,3.008,3.008,0.600,clean
+rally,1,,block,-1.00,-3.008,-3.008,-3.008,1.680,clean
+rally,1,,block,-0.50,-1.504,-1.504,-1.504,1.680,clean
+rally,1,,block,0.00,0.000,0.000,-0.000,1.680,clean
+rally,1,,block,0.50,1.504,1.504,1.504,1.680,clean
+rally,1,,block,1.00,3.008,3.008,3.008,1.680,clean
+rally,1,,smash,-1.00,-3.008,-3.008,-3.008,2.400,clean
+rally,1,,smash,-0.50,-1.504,-1.504,-1.504,2.400,clean
+rally,1,,smash,0.00,0.000,0.000,-0.000,2.400,clean
+rally,1,,smash,0.50,1.504,1.504,1.504,2.400,clean
+rally,1,,smash,1.00,3.008,3.008,3.008,2.400,clean
+rally,1,,jump_smash,-1.00,-3.008,-3.008,-3.008,1.800,clean
+rally,1,,jump_smash,-0.50,-1.504,-1.504,-1.504,1.800,clean
+rally,1,,jump_smash,0.00,0.000,0.000,-0.000,1.800,clean
+rally,1,,jump_smash,0.50,1.504,1.504,1.504,1.800,clean
+rally,1,,jump_smash,1.00,3.008,3.008,3.008,1.800,clean
+rally,1,,half,-1.00,-3.008,-3.008,-3.008,3.000,clean
+rally,1,,half,-0.50,-1.504,-1.504,-1.504,3.000,clean
+rally,1,,half,0.00,0.000,0.000,-0.000,3.000,clean
+rally,1,,half,0.50,1.504,1.504,1.504,3.000,clean
+rally,1,,half,1.00,3.008,3.008,3.008,3.000,clean
+rally,1,,kill,-1.00,-3.008,-3.008,-3.008,1.500,clean
+rally,1,,kill,-0.50,-1.504,-1.504,-1.504,1.500,clean
+rally,1,,kill,0.00,0.000,0.000,-0.000,1.500,clean
+rally,1,,kill,0.50,1.504,1.504,1.504,1.500,clean
+rally,1,,kill,1.00,3.008,3.008,3.008,1.500,clean
+serve,0,0,high_serve,-1.00,-3.008,,-3.008,7.224,SERVICE IN
+serve,0,0,high_serve,-0.50,-2.313,,-2.314,7.224,SERVICE IN
+serve,0,0,high_serve,0.00,-1.619,,-1.619,7.224,SERVICE IN
+serve,0,0,high_serve,0.50,-0.924,,-0.925,7.224,SERVICE IN
+serve,0,0,high_serve,1.00,-0.230,,-0.230,7.224,SERVICE IN
+serve,0,0,short_serve,-1.00,-3.008,,-3.008,2.688,SERVICE IN
+serve,0,0,short_serve,-0.50,-2.313,,-2.314,2.688,SERVICE IN
+serve,0,0,short_serve,0.00,-1.619,,-1.619,2.688,SERVICE IN
+serve,0,0,short_serve,0.50,-0.924,,-0.925,2.688,SERVICE IN
+serve,0,0,short_serve,1.00,-0.230,,-0.230,2.688,SERVICE IN
+serve,0,0,flick,-1.00,-3.008,,-3.008,6.780,SERVICE IN
+serve,0,0,flick,-0.50,-2.313,,-2.314,6.780,SERVICE IN
+serve,0,0,flick,0.00,-1.619,,-1.619,6.780,SERVICE IN
+serve,0,0,flick,0.50,-0.924,,-0.925,6.780,SERVICE IN
+serve,0,0,flick,1.00,-0.230,,-0.230,6.780,SERVICE IN
+serve,0,1,high_serve,-1.00,0.230,,0.230,7.224,SERVICE IN
+serve,0,1,high_serve,-0.50,0.924,,0.925,7.224,SERVICE IN
+serve,0,1,high_serve,0.00,1.619,,1.619,7.224,SERVICE IN
+serve,0,1,high_serve,0.50,2.313,,2.314,7.224,SERVICE IN
+serve,0,1,high_serve,1.00,3.008,,3.008,7.224,SERVICE IN
+serve,0,1,short_serve,-1.00,0.230,,0.230,2.688,SERVICE IN
+serve,0,1,short_serve,-0.50,0.924,,0.925,2.688,SERVICE IN
+serve,0,1,short_serve,0.00,1.619,,1.619,2.688,SERVICE IN
+serve,0,1,short_serve,0.50,2.313,,2.314,2.688,SERVICE IN
+serve,0,1,short_serve,1.00,3.008,,3.008,2.688,SERVICE IN
+serve,0,1,flick,-1.00,0.230,,0.230,6.780,SERVICE IN
+serve,0,1,flick,-0.50,0.924,,0.925,6.780,SERVICE IN
+serve,0,1,flick,0.00,1.619,,1.619,6.780,SERVICE IN
+serve,0,1,flick,0.50,2.313,,2.314,6.780,SERVICE IN
+serve,0,1,flick,1.00,3.008,,3.008,6.780,SERVICE IN
+serve,1,0,high_serve,-1.00,-3.008,,-3.008,7.224,SERVICE IN
+serve,1,0,high_serve,-0.50,-2.313,,-2.314,7.224,SERVICE IN
+serve,1,0,high_serve,0.00,-1.619,,-1.619,7.224,SERVICE IN
+serve,1,0,high_serve,0.50,-0.924,,-0.925,7.224,SERVICE IN
+serve,1,0,high_serve,1.00,-0.230,,-0.230,7.224,SERVICE IN
+serve,1,0,short_serve,-1.00,-3.008,,-3.008,2.688,SERVICE IN
+serve,1,0,short_serve,-0.50,-2.313,,-2.314,2.688,SERVICE IN
+serve,1,0,short_serve,0.00,-1.619,,-1.619,2.688,SERVICE IN
+serve,1,0,short_serve,0.50,-0.924,,-0.925,2.688,SERVICE IN
+serve,1,0,short_serve,1.00,-0.230,,-0.230,2.688,SERVICE IN
+serve,1,0,flick,-1.00,-3.008,,-3.008,6.780,SERVICE IN
+serve,1,0,flick,-0.50,-2.313,,-2.314,6.780,SERVICE IN
+serve,1,0,flick,0.00,-1.619,,-1.619,6.780,SERVICE IN
+serve,1,0,flick,0.50,-0.924,,-0.925,6.780,SERVICE IN
+serve,1,0,flick,1.00,-0.230,,-0.230,6.780,SERVICE IN
+serve,1,1,high_serve,-1.00,0.230,,0.230,7.224,SERVICE IN
+serve,1,1,high_serve,-0.50,0.924,,0.925,7.224,SERVICE IN
+serve,1,1,high_serve,0.00,1.619,,1.619,7.224,SERVICE IN
+serve,1,1,high_serve,0.50,2.313,,2.314,7.224,SERVICE IN
+serve,1,1,high_serve,1.00,3.008,,3.008,7.224,SERVICE IN
+serve,1,1,short_serve,-1.00,0.230,,0.230,2.688,SERVICE IN
+serve,1,1,short_serve,-0.50,0.924,,0.925,2.688,SERVICE IN
+serve,1,1,short_serve,0.00,1.619,,1.619,2.688,SERVICE IN
+serve,1,1,short_serve,0.50,2.313,,2.314,2.688,SERVICE IN
+serve,1,1,short_serve,1.00,3.008,,3.008,2.688,SERVICE IN
+serve,1,1,flick,-1.00,0.230,,0.230,6.780,SERVICE IN
+serve,1,1,flick,-0.50,0.924,,0.925,6.780,SERVICE IN
+serve,1,1,flick,0.00,1.619,,1.619,6.780,SERVICE IN
+serve,1,1,flick,0.50,2.313,,2.314,6.780,SERVICE IN
+serve,1,1,flick,1.00,3.008,,3.008,6.780,SERVICE IN

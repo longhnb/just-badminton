@@ -1,0 +1,13 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+[match-reset] ready <null> -> [0, 0]
+[match-reset] ready_menu [0, 0] -> [0, 0]
+[match-reset] api [0, 0] -> [0, 0]
+WASD config=default v2=false suite=serve_wait_30s {"cpu_activations":0,"forced_serves":0,"match_ended_ticks":0,"max_shots_in_rally":0,"paused_ticks":0,"player_activations":0,"point_transition_ticks":0,"points_played":0,"rally_starts":0,"serve_ticks":3600,"shift_ticks":0,"shuttle_in_flight_ticks":0,"ticks":3600,"toss_ticks":0}
+[match-reset] api [0, 0] -> [0, 0]
+WASD config=default v2=false suite=cpu_serves_30s {"cpu_activations":0,"forced_serves":1,"match_ended_ticks":0,"max_shots_in_rally":1,"paused_ticks":0,"player_activations":0,"point_transition_ticks":1374,"points_played":6,"rally_starts":7,"serve_ticks":568,"shift_ticks":0,"shuttle_in_flight_ticks":1237,"ticks":3600,"toss_ticks":421}
+[match-reset] api [0, 6] -> [0, 0]
+WASD config=default v2=false suite=rally_play_60s {"cpu_activations":0,"forced_serves":0,"match_ended_ticks":0,"max_shots_in_rally":7,"paused_ticks":0,"player_activations":0,"point_transition_ticks":1145,"points_played":5,"rally_starts":6,"serve_ticks":405,"shift_ticks":0,"shuttle_in_flight_ticks":5213,"ticks":7200,"toss_ticks":437}
+[match-reset] scene_exit [0, 5] -> [0, 5]
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)

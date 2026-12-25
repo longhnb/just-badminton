@@ -1,0 +1,17 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+[match-reset] ready <null> -> [0, 0]
+[match-reset] ready_menu [0, 0] -> [0, 0]
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=start contact_samples=52 signed=0.076 abs_ratio=0.186 abs=0.559 rms=0.795 p95=1.688 max=2.495 stance_max=0.152 stance_mean=0.073 stances=6 lateral_mean=0.291 lateral_max=1.598 frames=39 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=run contact_samples=66 signed=0.049 abs_ratio=0.108 abs=0.372 rms=0.646 p95=1.304 max=2.495 stance_max=0.110 stance_mean=0.035 stances=10 lateral_mean=0.230 lateral_max=1.598 frames=57 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=stop contact_samples=100 signed=0.033 abs_ratio=0.033 abs=0.168 rms=0.434 p95=1.000 max=2.511 stance_max=0.106 stance_mean=0.031 stances=9 lateral_mean=0.000 lateral_max=0.000 frames=72 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=reversal contact_samples=120 signed=0.080 abs_ratio=0.340 abs=0.716 rms=1.149 p95=2.354 max=5.424 stance_max=0.278 stance_mean=0.062 stances=19 lateral_mean=0.403 lateral_max=2.392 frames=120 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=diagonals contact_samples=111 signed=0.014 abs_ratio=0.216 abs=0.475 rms=0.777 p95=1.844 max=2.823 stance_max=0.142 stance_mean=0.047 stances=17 lateral_mean=0.366 lateral_max=2.627 frames=108 clamped=0
+[match-reset] api [0, 0] -> [0, 0]
+ANIM part=match v2=true fps=60 case=circle contact_samples=192 signed=0.009 abs_ratio=0.090 abs=0.409 rms=0.625 p95=1.409 max=2.511 stance_max=0.136 stance_mean=0.029 stances=43 lateral_mean=0.226 lateral_max=1.700 frames=216 clamped=0
+[match-reset] scene_exit [0, 0] -> [0, 0]

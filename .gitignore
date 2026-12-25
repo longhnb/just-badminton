@@ -19,3 +19,4 @@ docs/reference-videos/
 .vscode/
 .idea/
 docs/*.zip
+outputs

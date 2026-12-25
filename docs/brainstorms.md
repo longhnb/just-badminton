@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử:** nhật ký trao đổi ý tưởng lúc mới bắt đầu dự án. Không mô tả game hiện tại; xem [README](../README.md) và [UPGRADE-PLAN](UPGRADE-PLAN.md).
+
 - User: Làm game chạy trên web-site dùng php để chạy game trên browser website đúng không?
 - Gemini: 
 ```

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## All 2D UI: scoreboard, call-outs, score pop-ups, control legend, chat feed, Tab stats board,
+## All 2D UI: scoreboard, call-outs, score pop-ups, chat feed, Tab stats board,
 ## off-screen shuttle indicator, slow-mo spotlight vignette, menu, pause and end screens.
 ## It owns no game state: Game feeds it a Match each frame and listens to its signals.
 const Match = preload("res://src/match_sim.gd")
@@ -10,10 +10,12 @@ signal menu_pressed
 signal level_selected(level: String)
 signal points_selected(points: int)
 signal venue_selected(venue: String)
+signal drill_selected(id: String)
 
 enum Mode { MENU, PLAY, PAUSE, END }
 
 const VIEW := Vector2(1280, 720)
+const HINT_POINTS := 2        # the control hint is shown until this many points have been played
 const SPOT_SHADER := """
 shader_type canvas_item;
 uniform vec2 spot = vec2(0.5, 0.5);
@@ -43,7 +45,6 @@ class Bubble extends Control:
 		draw_circle(Vector2(0, 5), 5.5, Color("ffb938"))
 
 var mode: int = Mode.MENU
-static var v2 := false      # gameplay_v2 controls (text only)
 var _score := Label.new()
 var _sub := Label.new()
 var _panel := Panel.new()
@@ -56,8 +57,7 @@ var _pop_b: Label
 var _pop_dash: Label
 var _rally: Label
 var _hint: Label
-var _pause: Label
-var _legend := Control.new()
+var _pause := Control.new()
 var _chat_box := Control.new()
 var _chat: Array = []
 var _tab := Control.new()
@@ -70,6 +70,12 @@ var _menu := Control.new()
 var _end := Control.new()
 var _end_title: Label
 var _end_stats: Label
+var _end_again_btn: Button
+var _drill_mode := false
+var _drill_bar := Panel.new()
+var _drill_title: Label
+var _drill_counts: Label
+var _drill_reason: Label
 var _level_btns := {}
 var _points_btns := {}
 var _venue_btns := {}
@@ -81,7 +87,6 @@ func _ready() -> void:
 	layer = 10
 	_build_scoreboard()
 	_build_calls()
-	_build_legend()
 	_build_chat()
 	_build_tab()
 	_build_indicator()
@@ -118,7 +123,14 @@ func _build_scoreboard() -> void:
 	_rally = K.pill(self, "", Rect2(1090, 14, 170, 40), 18, Color("1d7a63e6"))
 	_rally.visible = false
 	_hint = K.label(self, "", Rect2(240, 672, 800, 30), 17, Color.WHITE, K.INK, 6, 700)
-	_pause = K.pill(self, "PAUSED", Rect2(490, 300, 300, 80), 34, Color("14233ae6"))
+	_build_pause()
+
+## Not full screen: only the two buttons take clicks.
+func _build_pause() -> void:
+	add_child(_pause)
+	K.pill(_pause, "PAUSED", Rect2(490, 300, 300, 80), 34, Color("14233ae6"))
+	_pause.add_child(K.button("PLAY AGAIN", Rect2(500, 400, 280, 64), func(): play_pressed.emit(), 28))
+	_pause.add_child(K.button("MENU", Rect2(560, 480, 160, 44), func(): menu_pressed.emit(), 18))
 	_pause.visible = false
 
 func _build_calls() -> void:
@@ -138,19 +150,6 @@ func _build_calls() -> void:
 	_pop_dash = K.label(self, "-", Rect2(590, 84, 100, 76), 50, Color.WHITE, K.INK, 10, 900)
 	_set_pop_visible(false)
 
-func _build_legend() -> void:
-	add_child(_legend)
-	var rows := [["swing", "LMB", 44], ["jump", "space", 56], ["dive", "Q", 30], ["sprint", "shift", 50], ["shot", "WASD", 52], ["stats", "Tab", 38], ["pause", "P", 30]]
-	if v2:
-		rows = [["deep", "LMB", 44], ["short", "RMB", 44], ["attack", "E", 30], ["jump", "space", 56], ["lunge", "shift", 50], ["move", "WASD", 52], ["pause", "P", 30]]
-	var y := 440
-	for r in rows:
-		var w: int = r[2]
-		K.keycap(_legend, r[1], Vector2(1262 - w, y), w)
-		var lb := K.label(_legend, r[0], Rect2(1262 - w - 108, y, 100, 26), 15, Color.WHITE, K.INK, 5, 700)
-		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		y += 32
-
 func _build_chat() -> void:
 	_chat_box.position = Vector2(18, 470)
 	_chat_box.size = Vector2(420, 180)
@@ -164,8 +163,8 @@ func _build_tab() -> void:
 	bg.add_theme_stylebox_override("panel", K.rbox(Color("14151cea"), 22))
 	bg.size = _tab.size
 	_tab.add_child(bg)
-	var heads := ["player", "pts", "smash", "ace", "dive"]
-	var xs := [30.0, 330.0, 410.0, 495.0, 575.0]
+	var heads := ["player", "pts", "smash", "ace"]
+	var xs := [30.0, 350.0, 455.0, 560.0]
 	for i in heads.size():
 		var h := K.label(_tab, heads[i], Rect2(xs[i], 22, 90, 26), 15, Color("9aa0b5"), K.INK, 0, 700)
 		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_CENTER
@@ -207,7 +206,7 @@ func _build_menu() -> void:
 	_menu.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	K.label(_menu, "just badminton", Rect2(0, 56, 1280, 110), 84, Color.WHITE, Color("0e7d59"), 16, 900)
-	K.label(_menu, "aim with the mouse  ·  click once to swing" if v2 else "aim with the mouse  ·  hold to charge  ·  release to swing", Rect2(0, 160, 1280, 32), 22, Color("e9ecf5"), K.INK, 0, 700)
+	K.label(_menu, "aim with the mouse  ·  click once to swing", Rect2(0, 160, 1280, 32), 22, Color("e9ecf5"), K.INK, 0, 700)
 	K.label(_menu, "OPPONENT", Rect2(300, 222, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var x := 300.0
 	for k in ["easy", "medium", "hard"]:
@@ -230,10 +229,15 @@ func _build_menu() -> void:
 		_menu.add_child(b3)
 		x += 140.0
 	_menu.add_child(K.button("PLAY", Rect2(720, 304, 272, 64), func(): play_pressed.emit(), 32))
-	var help := "WASD  move     Shift  sprint     SPACE  hold = jump (release on the flash = BAM)     RIGHT CLICK / Q  dive\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  tap = drop / net     short hold = clear / lift     half = half smash     full = SMASH (jump for a jump smash)\nW  attack (drive, push, kill)     S  soft (drop, net, block)     A D  slice smash     backhand / around-the-head are automatic\nLow shuttle = lift     fast smash coming = block (tap) or lift (hold)     above the tape near the net = kill\nSERVE  click to toss, click again (tap = short, hold = high)          Tab  stats     P  pause     R  restart"
-	if v2:
-		help = "WASD  run     SHIFT + direction  lunge (one long step)     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE  picks side and depth: the shot always lands in the court (the pink ring shows where)\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a click  = cut / half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause     R  restart"
-	K.label(_menu, help, Rect2(0, 424, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
+	K.label(_menu, "TRAINING", Rect2(300, 380, 200, 22), 14, Color("c9cde0"), K.INK, 0, 800).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	x = 300.0
+	for pair: Array in [["smash_defense", "SMASH DEFENSE"], ["corners", "4 CORNERS"], ["serve", "SERVE"]]:
+		var did: String = pair[0]
+		var b4 := K.button(pair[1], Rect2(x, 404, 210, 42), func(): drill_selected.emit(did), 17)
+		_menu.add_child(b4)
+		x += 224.0
+	var help := "WASD  run     SHIFT + direction  dive to save     SPACE  hop (press, then LEFT CLICK / E on the way up to smash)\nMOUSE left / right  picks the side; the stroke decides how deep\nLEFT CLICK  deep (clear / lift / serve high)     RIGHT CLICK  short (drop / net / block)     E  attack (smash / drive / push)\nQ held with a smash  = half power     click a little EARLY: the game picks the best contact within 0.2 s\nA fast smash coming: RIGHT CLICK blocks it, LEFT CLICK lifts it\nSERVE  click to toss, click again to hit (left = high, right = short, E = flick)          Tab  stats     P  pause"
+	K.label(_menu, help, Rect2(0, 464, 1280, 210), 17, Color("fff9e6"), Color("10223a"), 6, 700)
 
 func _build_end() -> void:
 	add_child(_end)
@@ -244,8 +248,24 @@ func _build_end() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_end_title = K.label(_end, "", Rect2(0, 170, 1280, 100), 76, Color.WHITE, Color("10223a"), 14, 900)
 	_end_stats = K.label(_end, "", Rect2(0, 290, 1280, 140), 24, Color.WHITE, K.INK, 6, 800)
-	_end.add_child(K.button("PLAY AGAIN", Rect2(500, 450, 280, 64), func(): play_pressed.emit(), 28))
+	_end_again_btn = K.button("PLAY AGAIN", Rect2(500, 450, 280, 64), func(): play_pressed.emit(), 28)
+	_end.add_child(_end_again_btn)
 	_end.add_child(K.button("MENU", Rect2(560, 530, 160, 44), func(): menu_pressed.emit(), 18))
+	_build_drill_bar()
+
+func _build_drill_bar() -> void:
+	_drill_bar.add_theme_stylebox_override("panel", K.rbox(Color("14151cf2"), 14))
+	_drill_bar.position = Vector2(400, 8)
+	_drill_bar.size = Vector2(480, 64)
+	_drill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drill_bar.visible = false
+	add_child(_drill_bar)
+	_drill_title = K.label(_drill_bar, "", Rect2(16, 6, 220, 22), 14, Color("37e271"), K.INK, 0, 800)
+	_drill_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_drill_counts = K.label(_drill_bar, "", Rect2(16, 28, 448, 30), 20, Color.WHITE, K.INK, 4, 800)
+	_drill_counts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_drill_reason = K.label(self, "", Rect2(340, 80, 600, 32), 20, Color("ffd23f"), K.INK, 6, 800)
+	_drill_reason.visible = false
 
 # ---------------------------------------------------------------- public API
 func setup(level: String, points: int, venue: String) -> void:
@@ -259,8 +279,11 @@ func select_venue(venue: String) -> void:
 func set_mode(new_mode: int) -> void:
 	mode = new_mode
 	var playing := mode == Mode.PLAY or mode == Mode.PAUSE or mode == Mode.END
-	for n in [_panel, _score, _sub, _you, _cpu, _srv, _legend, _hint, _chat_box]:
-		n.visible = playing
+	for n in [_panel, _score, _sub, _you, _cpu, _srv, _hint, _chat_box]:
+		n.visible = playing and not _drill_mode
+	_drill_bar.visible = playing and _drill_mode
+	if not _drill_mode or not playing:
+		_drill_reason.visible = false
 	_menu.visible = mode == Mode.MENU
 	_end.visible = mode == Mode.END
 	_pause.visible = mode == Mode.PAUSE
@@ -271,7 +294,18 @@ func set_mode(new_mode: int) -> void:
 		_tab.visible = false
 		set_spot(Vector2(0.5, 0.5), 0.0)
 
-## The v2 key lights sit bottom-left: lift the chat above them and keep the hint clear of them.
+func set_drill_active(on: bool) -> void:
+	_drill_mode = on
+	_end_again_btn.text = "AGAIN" if on else "PLAY AGAIN"
+	set_mode(mode)
+
+func refresh_drill(title: String, shot_n: int, total: int, returned: int, in_zone: int, reason: String) -> void:
+	_drill_title.text = "%s   ·   %d/%d" % [title, mini(shot_n, total), total]
+	_drill_counts.text = "trả được: %d/%d     đúng vùng: %d/%d" % [returned, total, in_zone, total]
+	_drill_reason.text = reason
+	_drill_reason.visible = _drill_mode and mode == Mode.PLAY and reason != ""
+
+## The key lights sit bottom-left: lift the chat above them and keep the hint clear of them.
 func set_keys_visible(on: bool) -> void:
 	_chat_box.position.y = 360.0 if on else 470.0
 	_hint.position.x = 290.0 if on else 240.0
@@ -329,7 +363,6 @@ func set_tab(on: bool, m: Match = null) -> void:
 			cells[0].text = str(m.stats.points[r])
 			cells[1].text = str(m.stats.smash[r])
 			cells[2].text = str(m.stats.aces[r])
-			cells[3].text = str(m.stats.dives[r])
 		_tab_foot.text = "longest rally  %d     ·     first to %d, win by 2" % [m.longest, m.target_score]
 
 ## Spotlight for slow-mo moments: `uv` is the focus in 0..1 screen space.
@@ -344,11 +377,24 @@ func show_end(winner: int, m: Match) -> void:
 	_end_title.add_theme_color_override("font_color", Color("6dff9a") if winner == 0 else Color("ff8a8a"))
 	_end_stats.text = "%d  -  %d\nsmashes %d / %d     longest rally %d" % [m.score[0], m.score[1], m.stats.smash[0], m.stats.smash[1], m.longest]
 
+func show_drill_end(title: String, returned: int, in_zone: int, total: int) -> void:
+	set_mode(Mode.END)
+	_end_title.text = title
+	_end_title.add_theme_color_override("font_color", Color("6dff9a") if in_zone >= 8 else Color("ffd23f"))
+	_end_stats.text = "trả được: %d / %d\nđúng vùng: %d / %d" % [returned, total, in_zone, total]
+
 ## Per-frame refresh from the simulation. `cam` is only used to project the shuttle.
-func refresh(m: Match, cam: Camera3D) -> void:
+static func score_text(m: Match) -> String:
+	return "%d  —  %d" % [m.score[0], m.score[1]]
+
+## The scoreboard shows something else than the match holds (diagnostics only).
+func score_mismatch(m: Match) -> bool:
+	return mode != Mode.MENU and _score.text != score_text(m)
+
+func refresh(m: Match, cam: Camera3D, shuttle_at: Vector3 = m.shuttle) -> void:
 	if mode == Mode.MENU:
 		return
-	_score.text = "%d  —  %d" % [m.score[0], m.score[1]]
+	_score.text = score_text(m)
 	_sub.text = "game 1   ·   to %d" % m.target_score
 	_srv.position.x = (460.0 if m.server == 0 else 820.0) - 6.0
 	_rally.visible = m.phase == Match.Phase.RALLY and m.rally >= 4
@@ -359,25 +405,18 @@ func refresh(m: Match, cam: Camera3D) -> void:
 		_pop_until = 0.0
 		_set_pop_visible(false)
 	_update_chat(now)
-	_update_bubble(m, cam)
+	_update_bubble(m, cam, shuttle_at)
 
 static func _hint_for(m: Match) -> String:
-	if v2:
-		match m.phase:
-			Match.Phase.SERVE:
-				return "click to toss, click again to hit   ·   left = high, right = short, E = flick   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
-			Match.Phase.TOSS:
-				return "now click: left = high deep, right = short, E = flick" if m.server == 0 else ""
-			Match.Phase.RALLY:
-				return "left = deep  ·  right = short / block  ·  E = attack  ·  click a touch early, the game finds the contact" if m.rally < 3 else ""
-		return ""
+	if m.score[0] + m.score[1] >= HINT_POINTS:
+		return ""                 # later it would only cover the feet of a player at the baseline
 	match m.phase:
 		Match.Phase.SERVE:
-			return "click to toss, click again to hit   ·   tap = short serve, hold = high serve   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
+			return "click to toss, click again to hit   ·   left = high, right = short, E = flick   ·   the ring is kept in the right box" if m.server == 0 else "cpu is serving…"
 		Match.Phase.TOSS:
-			return "now click: tap = short serve, hold = high deep serve" if m.server == 0 else ""
+			return "now click: left = high deep, right = short, E = flick" if m.server == 0 else ""
 		Match.Phase.RALLY:
-			return "tap = drop  ·  hold = clear  ·  full = smash (SPACE to jump)  ·  W attack / S soft / A D slice" if m.rally < 3 else ""
+			return "left = deep  ·  right = short / block  ·  E = attack  ·  click a touch early, the game finds the contact" if m.rally < 3 else ""
 	return ""
 
 # ---------------------------------------------------------------- internals
@@ -417,15 +456,15 @@ static func edge_indicator(view: Rect2, inner: Rect2, p: Vector2, behind: bool) 
 	var ic := inner.get_center()
 	return {"visible": true, "pos": ic + d * k, "dir": d.normalized()}
 
-func _update_bubble(m: Match, cam: Camera3D) -> void:
+func _update_bubble(m: Match, cam: Camera3D, shuttle_at: Vector3) -> void:
 	var live := mode == Mode.PLAY and (m.phase == Match.Phase.RALLY or m.phase == Match.Phase.TOSS)
 	if not live:
 		_bubble.visible = false
 		return
 	var view := Rect2(Vector2.ZERO, VIEW)
 	var inner := Rect2(46, 96, VIEW.x - 92, VIEW.y - 96 - 70)
-	var sp := cam.unproject_position(m.shuttle)
-	var res := edge_indicator(view, inner, sp, cam.is_position_behind(m.shuttle))
+	var sp := cam.unproject_position(shuttle_at)
+	var res := edge_indicator(view, inner, sp, cam.is_position_behind(shuttle_at))
 	_bubble.visible = res.visible
 	if res.visible:
 		_bubble.position = res.pos

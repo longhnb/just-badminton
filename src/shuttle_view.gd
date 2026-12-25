@@ -1,5 +1,5 @@
 extends Node3D
-## Everything you see of the shuttle: model, floor shadow, cue halo, speed ribbon, drop line.
+## Everything you see of the shuttle: model, floor shadow, cue halo, speed ribbon, drop line, impact squash.
 const Match = preload("res://src/match_sim.gd")
 const T = preload("res://src/toon.gd")
 
@@ -7,6 +7,13 @@ const TRAIL_MIN_SPEED := 9.0
 const TRAIL_MAX_POINTS := 34
 const MINE := Color(0.33, 0.9, 0.5)
 const THEIRS := Color(0.95, 0.27, 0.72)
+const REST_SCALE := 1.35
+# impact: flat against the strings, then drawn out along the flight axis, then back (local +Y is that axis)
+const FLAT_SHAPE := Vector3(1.18, 0.75, 1.18)
+const LONG_SHAPE := Vector3(0.82, 1.32, 0.82)
+const FLAT_SECONDS := 0.03
+const SQUASH_SECONDS := 0.07
+const STRETCH_FADE := 0.015      # time constant of the way back from the long shape
 
 var bird := Node3D.new()
 var dir := Vector3(0, -1, 0)
@@ -16,10 +23,11 @@ var _drop: MeshInstance3D
 var _trail := MeshInstance3D.new()
 var _trail_mesh := ImmediateMesh.new()
 var _pts: Array = []
+var _squash := 0.0               # strength of the impact being shown, 0 at rest
+var _squash_age := 0.0
 
 func _ready() -> void:
 	add_child(bird)
-	bird.scale = Vector3.ONE * 1.35
 	T.oval(bird, Color("ffb938"), Vector3.ZERO, Vector3.ONE * 0.17)
 	var skirt := CylinderMesh.new()
 	skirt.top_radius = 0.05
@@ -49,15 +57,22 @@ func _ready() -> void:
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_trail)
 
-func clear_trail() -> void:
+## Nothing left over from the last match.
+func reset_effects() -> void:
+	_squash = 0.0
 	_pts.clear()
 	_trail_mesh.clear_surfaces()
+
+func impact_squash(strength: float) -> void:
+	_squash = clampf(strength, 0.0, 1.0)
+	_squash_age = 0.0
 
 func trail_size() -> int:
 	return _pts.size()
 
-func update(m: Match, cam: Camera3D, dt: float, playing: bool) -> void:
-	bird.global_position = m.shuttle
+## `at` is where to draw the shuttle (between the last two ticks).
+func update(m: Match, cam: Camera3D, dt: float, playing: bool, at: Vector3 = m.shuttle) -> void:
+	bird.global_position = at
 	var sp := m.vel.length()
 	if sp > 1.5:
 		dir = _nlerp(dir, m.vel.normalized(), 1.0 - exp(-36.0 * dt))
@@ -65,13 +80,14 @@ func update(m: Match, cam: Camera3D, dt: float, playing: bool) -> void:
 		dir = _nlerp(dir, Vector3.UP, 0.3)
 	# the skirt trails the cork: model +Y points away from the travel direction
 	bird.global_basis = _basis_up(-dir)
-	_shadow.global_position = Vector3(m.shuttle.x, 0.014, m.shuttle.z)
-	_shadow.scale = Vector3(0.45, 1.0, 0.35) * (1.0 - clampf(m.shuttle.y * 0.1, 0.0, 0.5))
-	_update_halo(m, cam, playing)
-	_update_drop(m, playing)
+	bird.scale = _shape(dt)          # after the basis: setting that resets the scale
+	_shadow.global_position = Vector3(at.x, 0.014, at.z)
+	_shadow.scale = Vector3(0.45, 1.0, 0.35) * (1.0 - clampf(at.y * 0.1, 0.0, 0.5))
+	_update_halo(m, cam, playing, at)
+	_update_drop(m, playing, at)
 	# ribbon: sampled only while the shuttle is fast
-	if sp > TRAIL_MIN_SPEED and m.phase == Match.Phase.RALLY:
-		_pts.push_front([m.shuttle, 1.0])
+	if sp > TRAIL_MIN_SPEED and m.phase == Match.Phase.RALLY and (_pts.is_empty() or not at.is_equal_approx(_pts[0][0])):
+		_pts.push_front([at, 1.0])
 	for p in _pts:
 		p[1] -= dt * 2.6
 	while _pts.size() > 0 and _pts.back()[1] <= 0.0:
@@ -80,27 +96,39 @@ func update(m: Match, cam: Camera3D, dt: float, playing: bool) -> void:
 		_pts.resize(TRAIL_MAX_POINTS)
 	_draw_trail(cam.global_position, MINE if m.last_hitter == 0 else THEIRS)
 
-func _update_halo(m: Match, cam: Camera3D, playing: bool) -> void:
-	var show := playing and (m.phase == Match.Phase.RALLY or m.phase == Match.Phase.TOSS) and m.can_hit(0) and m.in_reach(0)
-	_halo.visible = show
-	if not show:
+func _shape(dt: float) -> Vector3:
+	var shape := Vector3.ONE
+	if _squash > 0.0:
+		_squash_age += dt
+		if _squash_age >= SQUASH_SECONDS:
+			_squash = 0.0
+		elif _squash_age < FLAT_SECONDS:
+			shape = Vector3.ONE.lerp(FLAT_SHAPE, _squash)
+		else:
+			shape = Vector3.ONE.lerp(LONG_SHAPE, _squash * exp(-(_squash_age - FLAT_SECONDS) / STRETCH_FADE))
+	return shape * REST_SCALE
+
+func _update_halo(m: Match, cam: Camera3D, playing: bool, at: Vector3) -> void:
+	var cue := m.contact_cue(0)
+	_halo.visible = playing and cue.reachable
+	if not _halo.visible:
 		return
-	var sweet := m.quality_of(0) > 0.82
+	var sweet: bool = cue.sweet
 	(_halo.material_override as StandardMaterial3D).albedo_color = Color("5ff0ff") if sweet else Color.WHITE
-	_halo.global_position = m.shuttle
+	_halo.global_position = at
 	_halo.look_at(cam.global_position, Vector3.UP)
 	_halo.rotate_object_local(Vector3.RIGHT, PI / 2)
 	_halo.scale = Vector3.ONE * (1.0 + (0.12 * sin(Time.get_ticks_msec() * 0.03) if sweet else 0.0))
 
 ## Dotted-look vertical line from the shuttle to the floor, tinted by who hit it last.
-func _update_drop(m: Match, playing: bool) -> void:
-	var on := playing and m.phase == Match.Phase.RALLY and m.shuttle.y > 0.5
+func _update_drop(m: Match, playing: bool, at: Vector3) -> void:
+	var on := playing and m.phase == Match.Phase.RALLY and at.y > 0.5
 	_drop.visible = on
 	if not on:
 		return
 	var c := MINE if m.last_hitter == 0 else THEIRS
 	(_drop.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.55)
-	T.link(_drop, Vector3(m.shuttle.x, 0.04, m.shuttle.z), m.shuttle, 0.012)
+	T.link(_drop, Vector3(at.x, 0.04, at.z), at, 0.012)
 
 func _draw_trail(cam_pos: Vector3, base: Color) -> void:
 	_trail_mesh.clear_surfaces()
